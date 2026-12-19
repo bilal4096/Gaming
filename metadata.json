@@ -1,0 +1,8 @@
+{
+  "name": "Remix Crestfall — A Storybook Citadel 1",
+  "description": "A real-time storybook fantasy citadel: twelve places above a green river valley, procedurally built with three.js.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

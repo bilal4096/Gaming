@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Crestfall — A Storybook Citadel</title>
+    <meta
+      name="description"
+      content="A real-time storybook fantasy citadel: twelve places above a green river valley, procedurally built with three.js."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://fastly.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://fastly.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <header class="hud hud-title">
+      <p class="eyebrow">A real-time storybook study</p>
+      <h1>Crestfall <em>Citadel</em></h1>
+      <p class="subtitle">Twelve places above a green river valley &middot; three.js / WebGL</p>
+    </header>
+
+    <aside class="panel" id="settings" aria-label="Atmosphere settings">
+      <button
+        class="panel-head"
+        id="panel-toggle"
+        aria-expanded="true"
+        aria-controls="panel-body"
+      >
+        <span>Atmosphere</span>
+        <span class="chevron" aria-hidden="true"></span>
+      </button>
+      <div class="panel-body" id="panel-body">
+        <label class="control">
+          <span class="control-label">Sun height <output id="sun-val">12.0°</output></span>
+          <input id="sun" type="range" min="3" max="28" step="0.5" value="12" />
+        </label>
+        <label class="control">
+          <span class="control-label">Haze <output id="haze-val">0.0013</output></span>
+          <input id="haze" type="range" min="0.5" max="7.5" step="0.1" value="1.3" />
+        </label>
+        <label class="control">
+          <span class="control-label">Bloom <output id="bloom-val">0.45</output></span>
+          <input id="bloom" type="range" min="0" max="1.2" step="0.01" value="0.45" />
+        </label>
+        <label class="control">
+          <span class="control-label">Grain <output id="grain-val">0.045</output></span>
+          <input id="grain" type="range" min="0" max="0.2" step="0.005" value="0.045" />
+        </label>
+        <div class="mood-row" role="group" aria-label="Time of day">
+          <span class="mood-label">Mood <kbd>M</kbd></span>
+          <button class="mood" data-mood="golden" aria-pressed="true">Golden</button>
+          <button class="mood" data-mood="twilight" aria-pressed="false">Twilight</button>
+          <button class="mood" data-mood="night" aria-pressed="false">Night</button>
+        </div>
+        <div class="toggle-row">
+          <button class="toggle" id="eagle-toggle" aria-pressed="false">
+            Eagle Vision <kbd>V</kbd>
+          </button>
+          <button class="toggle is-on" id="cinematic-toggle" aria-pressed="true">
+            Cinematic <kbd>C</kbd>
+          </button>
+          <button class="toggle is-on" id="ue-toggle" aria-pressed="true">
+            UE Look <kbd>U</kbd>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="hud hud-hints">
+      <span><kbd>Drag</kbd> orbit</span>
+      <span><kbd>Scroll</kbd> zoom</span>
+      <span><kbd>P</kbd> places</span>
+      <span><kbd>M</kbd> mood</span>
+      <span><kbd>T</kbd> tour</span>
+      <span><kbd>F</kbd> walk</span>
+      <span><kbd>H</kbd> hide UI</span>
+    </div>
+
+    <nav class="hud hud-shots" aria-label="Camera views">
+      <button
+        class="shot shot-places"
+        id="places-launch"
+        aria-label="Open the atlas of places"
+        title="Places of Crestfall (P)"
+      >
+        <span aria-hidden="true">&#10022;</span>Places
+      </button>
+      <span class="nav-sep" aria-hidden="true"></span>
+      <button
+        class="shot shot-tour"
+        id="tour-launch"
+        aria-label="Play the memory sequence"
+        title="Memory sequence (T)"
+      >
+        <span aria-hidden="true">&#9654;</span>Tour
+      </button>
+      <button
+        class="shot shot-walk"
+        id="walk-launch"
+        aria-label="Walk the streets"
+        title="Explore on foot (F)"
+      >
+        <span aria-hidden="true">&#9671;</span>Walk
+      </button>
+    </nav>
+
+    <p class="hud hud-signature">Crestfall &middot; The Green Valley<br /><span>three.js / WebGL</span></p>
+
+    <div id="places" class="places" aria-hidden="true">
+      <div class="places-veil"></div>
+      <section
+        class="places-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="places-title"
+      >
+        <header class="places-head">
+          <div>
+            <p class="places-eyebrow">An atlas of the valley</p>
+            <h2 id="places-title">Places of Crestfall</h2>
+            <p class="places-lede">
+              Twelve destinations, from the lower market to the waterfall retreat.
+              Fly the camera to any of them, or choose Walk there to arrive on foot.
+            </p>
+            <div class="places-meta">
+              <div class="places-modes" role="group" aria-label="Travel mode">
+                <button type="button" data-places-mode="fly" aria-pressed="true">Fly &amp; look</button>
+                <button type="button" data-places-mode="walk" aria-pressed="false">Walk there</button>
+              </div>
+              <p class="places-stamps" id="places-stamp-count">0 / 12 wayfarer stamps</p>
+            </div>
+          </div>
+          <button class="places-close" id="places-close" type="button" aria-label="Close places">
+            Close <kbd>Esc</kbd>
+          </button>
+        </header>
+        <div class="places-grid" id="places-grid"></div>
+        <footer class="places-foot">
+          <span><kbd>1</kbd>&ndash;<kbd>0</kbd> quick fly</span>
+          <span><kbd>M</kbd> cycle mood</span>
+          <span><kbd>Walk there</kbd> arrive on foot</span>
+          <span><kbd>P</kbd> close atlas</span>
+        </footer>
+      </section>
+    </div>
+
+    <div id="tour" class="tour" aria-hidden="true">
+      <div class="tour-veil"></div>
+      <div class="tour-bar tour-bar-top">
+        <span class="tour-brand">Crestfall</span>
+        <span class="tour-sequence">Memory sequence 02</span>
+      </div>
+      <div class="tour-card">
+        <p class="tour-eyebrow">Crestfall &middot; The Green Valley</p>
+        <h2>The Golden Hour</h2>
+        <p class="tour-sub">A memory sequence in four movements</p>
+      </div>
+      <div class="tour-bar tour-bar-bottom">
+        <span class="tour-chapter">
+          <span class="tour-chapter-index" id="tour-chapter-index">I</span>
+          <span class="tour-chapter-label" id="tour-chapter-label">Golden Hour</span>
+        </span>
+        <button class="tour-skip" id="tour-skip" type="button">Skip <kbd>Esc</kbd></button>
+      </div>
+      <div class="tour-track"><i id="tour-progress-bar"></i></div>
+    </div>
+
+    <div class="walk-reticle" aria-hidden="true"><i></i></div>
+
+    <button class="walk-prompt" id="walk-prompt" type="button" aria-hidden="true">
+      <kbd>E</kbd><span id="walk-prompt-text">Climb to the rooftop viewpoint</span>
+    </button>
+
+    <div class="walk-hud" id="walk-hud" aria-hidden="true">
+      <div class="walk-head">
+        <span class="walk-dot" aria-hidden="true"></span>
+        <span>On foot</span>
+        <span class="walk-sep" aria-hidden="true"></span>
+        <span class="walk-place">Crestfall &middot; The Green Valley</span>
+        <span class="walk-stamp" id="walk-stamp-count">0 / 12 stamps</span>
+      </div>
+      <div class="walk-keys">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
+        <span><kbd>Shift</kbd> run</span>
+        <span><kbd>Space</kbd> jump</span>
+        <span><kbd>E</kbd> interact</span>
+        <span><kbd>V</kbd> view</span>
+        <span><kbd>O</kbd> photo</span>
+        <span><kbd>N</kbd> map</span>
+        <span class="walk-touch-hint">Drag to look</span>
+        <button class="walk-exit" id="walk-exit" type="button">Leave <kbd>F</kbd></button>
+      </div>
+      <div class="walk-tools">
+        <button type="button" id="walk-view" aria-pressed="false">View <kbd>V</kbd></button>
+        <button type="button" id="sound-toggle" aria-pressed="true">Sound <kbd>B</kbd></button>
+        <button type="button" id="cycle-toggle" aria-pressed="false">Cycle <kbd>K</kbd></button>
+        <button type="button" id="weather-toggle" aria-pressed="false">Rain <kbd>R</kbd></button>
+        <button type="button" id="photo-toggle">Photo <kbd>O</kbd></button>
+      </div>
+    </div>
+
+    <div class="walk-compass" id="walk-compass-wrap" aria-hidden="true">
+      <canvas id="walk-compass" width="720" height="54"></canvas>
+    </div>
+
+    <div class="walk-map-wrap" id="walk-map-wrap" aria-hidden="true">
+      <div class="walk-map-head">
+        <span>Wayfarer map</span>
+        <span class="walk-map-hint">Click to walk here</span>
+      </div>
+      <canvas id="walk-map" width="260" height="260" aria-label="Map of Crestfall"></canvas>
+      <div class="walk-map-foot">
+        <span id="walk-waypoint-label">No waypoint</span>
+        <button type="button" id="walk-travel">Travel <kbd>G</kbd></button>
+      </div>
+    </div>
+
+    <button class="walk-jump" id="walk-jump" type="button" aria-label="Jump">
+      <span aria-hidden="true">&#8679;</span>Jump <kbd>Space</kbd>
+    </button>
+
+    <div class="walk-toast" id="walk-toast" role="status" aria-live="polite"></div>
+
+    <div class="travel-veil" id="travel-veil" aria-hidden="true"></div>
+
+    <div class="photo-ui" id="photo-ui" aria-hidden="true">
+      <div class="photo-top">
+        <span class="photo-brand">Crestfall</span>
+        <span class="photo-note">Photo mode &middot; the HUD is out of the frame</span>
+      </div>
+      <div class="photo-bar">
+        <label class="photo-zoom">
+          <span>Zoom</span>
+          <input id="photo-zoom" type="range" min="18" max="68" step="1" value="45" />
+          <output id="photo-zoom-val">45&deg;</output>
+        </label>
+        <button class="photo-shot" id="photo-shot" type="button">Take photo <kbd>Enter</kbd></button>
+        <button class="photo-exit" id="photo-exit" type="button">Exit <kbd>Esc</kbd></button>
+      </div>
+    </div>
+    <div class="photo-flash" id="photo-flash" aria-hidden="true"></div>
+
+    <div class="walk-pad" role="group" aria-label="On-foot movement">
+      <button type="button" data-walk="forward" aria-label="Move forward">&#9650;</button>
+      <button type="button" data-walk="left" aria-label="Strafe left">&#9664;</button>
+      <button type="button" data-walk="back" aria-label="Move back">&#9660;</button>
+      <button type="button" data-walk="right" aria-label="Strafe right">&#9654;</button>
+    </div>
+
+    <div id="boot" aria-live="polite">
+      <div class="boot-inner">
+        <p class="boot-eyebrow">Memory sequence 01</p>
+        <h2>Crestfall</h2>
+        <div class="boot-line"><i></i></div>
+        <p class="boot-status" id="boot-status">Raising the citadel&hellip;</p>
+      </div>
+    </div>
+
+    <noscript>
+      <div class="noscript">This demo needs JavaScript and WebGL to render the city.</div>
+    </noscript>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
