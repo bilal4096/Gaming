@@ -122,38 +122,38 @@ const skyFragmentShader = /* glsl */ `
 
 const MOODS = {
   golden: {
-    zenith: 0x2f5f8c,
-    mid: 0x86a6b9,
-    horizon: 0xf6c48d,
-    haze: 0xffd9a3,
-    cloudTint: 0xffe4c6,
-    sunTint: 0xffc286,
+    zenith: 0x26568a,
+    mid: 0x7ca2c0,
+    horizon: 0xf7c589,
+    haze: 0xffd89d,
+    cloudTint: 0xffe6c9,
+    sunTint: 0xffc686,
     night: 0,
-    sunColor: 0xffc486,
-    sunIntensity: 4.6,
-    hemiSky: 0xa9c9e8,
-    hemiGround: 0x8a6a48,
-    hemiIntensity: 0.98,
-    bounceIntensity: 0.28,
+    sunColor: 0xffcf8d,
+    sunIntensity: 4.95,
+    hemiSky: 0x8eb8ec,
+    hemiGround: 0xa47448,
+    hemiIntensity: 1.08,
+    bounceIntensity: 0.36,
     fillColor: 0xffb37a,
-    fillIntensity: 0.42,
+    fillIntensity: 0.44,
   },
   twilight: {
-    zenith: 0x1b2248,
-    mid: 0x6a6390,
-    horizon: 0xf08e63,
-    haze: 0xf6b184,
-    cloudTint: 0xf0ae96,
-    sunTint: 0xff8a54,
+    zenith: 0x17204d,
+    mid: 0x5d5d96,
+    horizon: 0xf29060,
+    haze: 0xf7b281,
+    cloudTint: 0xf2b098,
+    sunTint: 0xff8d55,
     night: 0.42,
-    sunColor: 0xff8f5c,
-    sunIntensity: 3.6,
-    hemiSky: 0x7476a8,
-    hemiGround: 0x62423c,
-    hemiIntensity: 0.78,
-    bounceIntensity: 0.22,
+    sunColor: 0xff945d,
+    sunIntensity: 3.9,
+    hemiSky: 0x6f7eb8,
+    hemiGround: 0x68453d,
+    hemiIntensity: 0.84,
+    bounceIntensity: 0.28,
     fillColor: 0xff9a6e,
-    fillIntensity: 0.28,
+    fillIntensity: 0.30,
   },
   night: {
     zenith: 0x030a18,
@@ -210,16 +210,16 @@ export function createAtmosphere(scene) {
   sunLight.shadow.camera.right = 140;
   sunLight.shadow.camera.top = 140;
   sunLight.shadow.camera.bottom = -140;
-  sunLight.shadow.bias = -0.00035;
-  sunLight.shadow.normalBias = 0.032;
-  sunLight.shadow.radius = 2.0;
+  sunLight.shadow.bias = -0.00028;
+  sunLight.shadow.normalBias = 0.026;
+  sunLight.shadow.radius = 1.75;
   sunLight.target.position.set(0, 0, -16);
   scene.add(sunLight, sunLight.target);
 
-  const hemi = new THREE.HemisphereLight(0x9db9da, 0x8d6a46, 0.62);
+  const hemi = new THREE.HemisphereLight(0x8eb8ec, 0xa47448, 0.95);
   scene.add(hemi);
 
-  const bounce = new THREE.DirectionalLight(0x8fb4d8, 0.18);
+  const bounce = new THREE.DirectionalLight(0x7daae0, 0.34);
   bounce.position.set(-60, 24, -90);
   scene.add(bounce);
 

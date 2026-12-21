@@ -11,10 +11,10 @@ export const CinematicShader = {
     tDiffuse: { value: null },
     uTime: { value: 0 },
     uResolution: { value: new THREE.Vector2(1, 1) },
-    uSharpness: { value: 0.42 },
-    uGrain: { value: 0.024 },
-    uVignette: { value: 0.46 },
-    uAberration: { value: 0.00075 },
+    uSharpness: { value: 0.48 },
+    uGrain: { value: 0.020 },
+    uVignette: { value: 0.36 },
+    uAberration: { value: 0.0006 },
     uEagle: { value: 0 },
   },
   vertexShader: /* glsl */ `
@@ -65,14 +65,14 @@ export const CinematicShader = {
 
       // Filmic Unreal-style colour separation: rich mids, crisp micro-contrast,
       // cool shadow depth, and warm sunlit amber without blowing out plaster.
-      col = mix(vec3(luma), col, 1.15);
-      col = (col - 0.5) * 1.05 + 0.5;
+      col = mix(vec3(luma), col, 1.20);
+      col = (col - 0.5) * 1.06 + 0.5;
 
-      float shadowW = 1.0 - smoothstep(0.02, 0.45, luma);
-      float highlightW = smoothstep(0.5, 1.0, luma);
-      col += vec3(-0.010, 0.003, 0.022) * shadowW;
-      col += vec3(0.032, 0.012, -0.020) * highlightW;
-      col = col * 0.985 + 0.008;
+      float shadowW = 1.0 - smoothstep(0.02, 0.44, luma);
+      float highlightW = smoothstep(0.48, 1.0, luma);
+      col += vec3(-0.008, 0.008, 0.032) * shadowW;
+      col += vec3(0.038, 0.016, -0.018) * highlightW;
+      col = col * 0.99 + 0.006;
 
       float vig = smoothstep(0.38, 0.86, radius);
       col *= 1.0 - vig * uVignette;

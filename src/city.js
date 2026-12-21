@@ -16,6 +16,7 @@ import {
 } from './interior.js';
 import { computeRoofFeatureLayout, computeRoofSurfaceY } from './houseRules.js';
 import { PIAZZA_PALAZZI } from './cityRules.js';
+import { buildCityEnhancement } from './cityEnhancement.js';
 
 /**
  * Assembles the whole city: piazza, palazzi, windows, far skyline, hills,
@@ -73,6 +74,7 @@ export function buildWorld(scene, materials, textures, atmosphere) {
   const districts = buildDistricts(world, materials, textures, colliders);
   buildLandmarks(world, materials, colliders);
   const props = buildProps(world, materials, textures, rng, colliders);
+  const cityEnhance = buildCityEnhancement(world, materials, textures, colliders);
   const wonders = buildWonders(world, materials, textures, colliders, rng);
   const expansion = buildExpansion(world, materials, textures, colliders);
   const roads = buildRoads(world, materials, textures, colliders, atmosphere);
@@ -84,6 +86,7 @@ export function buildWorld(scene, materials, textures, atmosphere) {
     world,
     update(t, dt, weather = 'clear') {
       props.update(t, dt);
+      cityEnhance.update(t);
       scenery.update(t, dt);
       districts.update(t, dt);
       wonders.update(t, dt, atmosphere, weather);
@@ -125,10 +128,11 @@ function addGround(world, materials, textures) {
   const cityStone = new THREE.MeshStandardMaterial({
     map: textures.paving,
     normalMap: textures.pavingNormal,
-    normalScale: new THREE.Vector2(1.05, 1.05),
+    normalScale: new THREE.Vector2(1.38, 1.38),
     roughnessMap: textures.pavingRough,
-    color: 0xe4d9c4,
-    roughness: 1.0,
+    color: 0xe6dbc6,
+    roughness: 0.92,
+    envMapIntensity: 1.25,
   });
   const city = new THREE.Mesh(new THREE.PlaneGeometry(300, 280), cityStone);
   city.rotation.x = -Math.PI / 2;
@@ -139,10 +143,11 @@ function addGround(world, materials, textures) {
   const plazaMat = new THREE.MeshStandardMaterial({
     map: textures.plaza,
     normalMap: textures.plazaNormal,
-    normalScale: new THREE.Vector2(1.1, 1.1),
+    normalScale: new THREE.Vector2(1.42, 1.42),
     roughnessMap: textures.plazaRough,
-    color: 0xeadfcb,
-    roughness: 1.0,
+    color: 0xece1cd,
+    roughness: 0.88,
+    envMapIntensity: 1.35,
   });
   const plaza = new THREE.Mesh(new THREE.PlaneGeometry(58, 48), plazaMat);
   plaza.rotation.x = -Math.PI / 2;
@@ -195,10 +200,14 @@ function addGround(world, materials, textures) {
 
 function addHills(world, materials) {
   addHillRing(world, 455, 18, 22, materials.hillsNear, 1.7, 0x3e5a36, 0x7e8d58, {
-    gapAngle: 0.897,
-    gapWidth: 0.58,
+    gaps: [
+      { angle: 0.897, width: 0.58 },
+      { angle: Math.PI / 2, width: 0.62 },
+    ],
   });
-  addHillRing(world, 610, 32, 30, materials.hillsFar, 4.3, 0x4c6448, 0x96a275);
+  addHillRing(world, 610, 32, 30, materials.hillsFar, 4.3, 0x4c6448, 0x96a275, {
+    gaps: [{ angle: Math.PI / 2, width: 0.44 }],
+  });
   addHillRing(world, 800, 44, 42, materials.hillsFar, 7.6, 0x63776c, 0xa9b090);
 }
 
@@ -211,12 +220,12 @@ function addHillRing(world, radius, base, amplitude, material, seed, bottomHex, 
   const heights = [];
   const bottom = new THREE.Color(bottomHex);
   const top = new THREE.Color(topHex);
+  const gaps = options.gaps ?? (options.gapAngle !== undefined ? [{ angle: options.gapAngle, width: options.gapWidth }] : []);
   for (let i = 0; i <= segments; i++) {
     const a = (i / segments) * Math.PI * 2;
-    const inGap =
-      options.gapAngle !== undefined &&
-      Math.abs(Math.atan2(Math.sin(a - options.gapAngle), Math.cos(a - options.gapAngle))) <
-        options.gapWidth;
+    const inGap = gaps.some(
+      (g) => Math.abs(Math.atan2(Math.sin(a - g.angle), Math.cos(a - g.angle))) < g.width,
+    );
     const h =
       base +
       amplitude *

@@ -22,13 +22,13 @@ export function createMaterials(textures) {
     const mat = new THREE.MeshStandardMaterial({
       map: textures.plaster,
       normalMap: textures.plasterNormal,
-      normalScale: new THREE.Vector2(0.95, 0.95),
+      normalScale: new THREE.Vector2(1.22, 1.22),
       roughnessMap: textures.plasterRough,
       roughness: 1.0,
       metalness: 0.0,
       color,
     });
-    applyMasonryWeathering(mat, { dampHeight: 1.75, dampDarken: 0.30, macroAmp: 0.12, scale: 0.14 });
+    applyMasonryWeathering(mat, { dampHeight: 2.1, dampDarken: 0.34, macroAmp: 0.14, scale: 0.14, streakAmp: 0.09, mossAmp: 0.16, roofMode: false });
     return mat;
   });
 
@@ -37,55 +37,56 @@ export function createMaterials(textures) {
     const mat = new THREE.MeshStandardMaterial({
       map: isSlate ? textures.slate : textures.roof,
       normalMap: isSlate ? textures.slateNormal : textures.roofNormal,
-      normalScale: new THREE.Vector2(isSlate ? 1.15 : 1.35, isSlate ? 1.15 : 1.35),
+      normalScale: new THREE.Vector2(isSlate ? 1.28 : 1.58, isSlate ? 1.28 : 1.58),
       roughnessMap: isSlate ? textures.slateRough : textures.roofRough,
       roughness: 1.0,
-      metalness: isSlate ? 0.06 : 0.0,
+      metalness: isSlate ? 0.08 : 0.0,
       color,
     });
-    applyMasonryWeathering(mat, { dampHeight: 0.0, dampDarken: 0.0, macroAmp: 0.12, scale: 0.18 });
+    applyMasonryWeathering(mat, { dampHeight: 0.0, dampDarken: 0.0, macroAmp: 0.16, scale: 0.17, streakAmp: 0.04, mossAmp: 0.0, roofMode: !isSlate });
     return mat;
   });
 
   const stoneBase = new THREE.MeshStandardMaterial({
     map: textures.ashlar,
     normalMap: textures.ashlarNormal,
-    normalScale: new THREE.Vector2(1.05, 1.05),
+    normalScale: new THREE.Vector2(1.32, 1.32),
     roughnessMap: textures.ashlarRough,
-    color: 0x9b8b73,
+    color: 0x9d8d75,
     roughness: 1.0,
   });
-  applyMasonryWeathering(stoneBase, { dampHeight: 1.5, dampDarken: 0.30, macroAmp: 0.10, scale: 0.12 });
+  applyMasonryWeathering(stoneBase, { dampHeight: 2.2, dampDarken: 0.34, macroAmp: 0.12, scale: 0.12, streakAmp: 0.08, mossAmp: 0.34, roofMode: false });
 
   const ashlar = new THREE.MeshStandardMaterial({
     map: textures.ashlar,
     normalMap: textures.ashlarNormal,
-    normalScale: new THREE.Vector2(1.15, 1.15),
+    normalScale: new THREE.Vector2(1.38, 1.38),
     roughnessMap: textures.ashlarRough,
-    color: 0xd8cdb6,
-    roughness: 1.0,
+    color: 0xd9ceb7,
+    roughness: 0.96,
+    envMapIntensity: 1.15,
   });
-  applyMasonryWeathering(ashlar, { dampHeight: 1.6, dampDarken: 0.22, macroAmp: 0.08, scale: 0.11 });
+  applyMasonryWeathering(ashlar, { dampHeight: 1.9, dampDarken: 0.25, macroAmp: 0.10, scale: 0.11, streakAmp: 0.07, mossAmp: 0.22, roofMode: false });
 
   const castleStone = new THREE.MeshStandardMaterial({
     map: textures.ashlar,
     normalMap: textures.ashlarNormal,
-    normalScale: new THREE.Vector2(1.25, 1.25),
+    normalScale: new THREE.Vector2(1.48, 1.48),
     roughnessMap: textures.ashlarRough,
-    color: 0xbdb097,
+    color: 0xbfb198,
     roughness: 1.0,
   });
-  applyMasonryWeathering(castleStone, { dampHeight: 2.0, dampDarken: 0.25, macroAmp: 0.10, scale: 0.09 });
+  applyMasonryWeathering(castleStone, { dampHeight: 2.6, dampDarken: 0.28, macroAmp: 0.12, scale: 0.09, streakAmp: 0.11, mossAmp: 0.36, roofMode: false });
 
   const viaductStone = new THREE.MeshStandardMaterial({
     map: textures.ashlar,
     normalMap: textures.ashlarNormal,
-    normalScale: new THREE.Vector2(1.15, 1.15),
+    normalScale: new THREE.Vector2(1.36, 1.36),
     roughnessMap: textures.ashlarRough,
-    color: 0xd3c6ac,
+    color: 0xd4c7ad,
     roughness: 1.0,
   });
-  applyMasonryWeathering(viaductStone, { dampHeight: 2.2, dampDarken: 0.32, macroAmp: 0.09, scale: 0.1 });
+  applyMasonryWeathering(viaductStone, { dampHeight: 2.8, dampDarken: 0.34, macroAmp: 0.11, scale: 0.1, streakAmp: 0.10, mossAmp: 0.38, roofMode: false });
 
   const rock = new THREE.MeshStandardMaterial({
     map: textures.rock,
@@ -373,8 +374,8 @@ function injectWorldPos(shader) {
     );
 }
 
-function applyMasonryWeathering(mat, { dampHeight, dampDarken, macroAmp, scale }) {
-  mat.customProgramCacheKey = () => `masonry-${dampHeight}-${dampDarken}-${macroAmp}-${scale}`;
+function applyMasonryWeathering(mat, { dampHeight, dampDarken, macroAmp, scale, streakAmp = 0, mossAmp = 0, roofMode = false }) {
+  mat.customProgramCacheKey = () => `masonry-v2-${dampHeight}-${dampDarken}-${macroAmp}-${scale}-${streakAmp}-${mossAmp}-${roofMode ? 1 : 0}`;
   mat.onBeforeCompile = (shader) => {
     injectWorldPos(shader);
     shader.fragmentShader = shader.fragmentShader
@@ -392,11 +393,35 @@ function applyMasonryWeathering(mat, { dampHeight, dampDarken, macroAmp, scale }
         '#include <map_fragment>',
         `#include <map_fragment>
         float mVar = macroNoise2(vMacroWorldPos * ${scale.toFixed(3)});
-        diffuseColor.rgb *= (1.0 + mVar * ${macroAmp.toFixed(3)});
+        float mFine = macroNoise2(vMacroWorldPos * ${(scale * 3.1).toFixed(3)} + vec3(4.2, 1.7, 9.3));
+        diffuseColor.rgb *= (1.0 + mVar * ${macroAmp.toFixed(3)} + mFine * ${(macroAmp * 0.35).toFixed(3)});
+        ${
+          streakAmp > 0
+            ? `float sWave = sin(vMacroWorldPos.x * 1.9 + vMacroWorldPos.z * 1.35) * cos(vMacroWorldPos.x * 3.4 - vMacroWorldPos.z * 2.2);
+               float streak = smoothstep(0.32, 0.92, sWave) * smoothstep(1.2, 6.5, max(0.0, vMacroWorldPos.y));
+               diffuseColor.rgb *= mix(1.0, ${(1.0 - streakAmp).toFixed(3)}, streak * (0.6 + 0.4 * mVar));`
+            : ''
+        }
+        ${
+          roofMode
+            ? `float bleach = smoothstep(0.15, 0.85, mVar * 0.5 + 0.5);
+               vec3 sunBleach = diffuseColor.rgb * vec3(1.16, 1.03, 0.88);
+               vec3 agedTile = diffuseColor.rgb * vec3(0.84, 0.76, 0.68);
+               diffuseColor.rgb = mix(agedTile, sunBleach, bleach);
+               float lichen = smoothstep(0.55, 0.92, mFine) * (1.0 - bleach * 0.5);
+               diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.38, 0.24), lichen * 0.16);`
+            : ''
+        }
         ${
           dampHeight > 0
             ? `float damp = 1.0 - smoothstep(0.0, ${dampHeight.toFixed(2)}, max(0.0, vMacroWorldPos.y));
-               diffuseColor.rgb *= mix(1.0, ${(1.0 - dampDarken).toFixed(2)}, damp * (0.75 + 0.25 * mVar));`
+               diffuseColor.rgb *= mix(1.0, ${(1.0 - dampDarken).toFixed(2)}, damp * (0.72 + 0.28 * mVar));
+               ${
+                 mossAmp > 0
+                   ? `float mossMask = damp * smoothstep(-0.1, 0.72, mVar + mFine * 0.55);
+                      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.68, 0.84, 0.52), mossMask * ${mossAmp.toFixed(2)});`
+                   : ''
+               }`
             : ''
         }`,
       );

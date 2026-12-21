@@ -232,6 +232,38 @@ export function createLife(scene, textures) {
   sparks.frustumCulled = false;
   root.add(sparks);
 
+  /* ---------------- sunlit golden dust motes ---------------- */
+  const MOTES = 220;
+  const motePositions = new Float32Array(MOTES * 3);
+  const moteSeed = new Float32Array(MOTES * 4);
+  for (let i = 0; i < MOTES; i++) {
+    const ox = (rng() - 0.5) * 260;
+    const oy = 1.6 + rng() * 24;
+    const oz = (rng() - 0.5) * 220 - 12;
+    motePositions[i * 3] = ox;
+    motePositions[i * 3 + 1] = oy;
+    motePositions[i * 3 + 2] = oz;
+    moteSeed[i * 4] = ox;
+    moteSeed[i * 4 + 1] = oy;
+    moteSeed[i * 4 + 2] = oz;
+    moteSeed[i * 4 + 3] = rng() * Math.PI * 2;
+  }
+  const moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
+  const moteMat = new THREE.PointsMaterial({
+    map: textures.glow,
+    color: 0xffe4aa,
+    size: 0.42,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    sizeAttenuation: true,
+  });
+  const motes = new THREE.Points(moteGeo, moteMat);
+  motes.frustumCulled = false;
+  root.add(motes);
+
   let rainEnabled = false;
   let forgeBoost = 0;
   let watchfireBoost = 0;
@@ -258,6 +290,8 @@ export function createLife(scene, textures) {
       petalMat.opacity = rainEnabled ? 0.06 : mood === 'golden' ? 0.55 : mood === 'twilight' ? 0.26 : 0.04;
       flyMat.opacity = rainEnabled ? 0.02 : night > 0.95 ? 0.95 : night > 0.2 ? 0.3 : 0;
       smokeMat.opacity = mood === 'night' ? 0.1 : 0.16;
+      moteMat.opacity = rainEnabled ? 0.0 : mood === 'golden' ? 0.34 : mood === 'twilight' ? 0.18 : 0.0;
+      motes.visible = !rainEnabled && mood !== 'night';
       birdGroup.visible = !rainEnabled && mood !== 'night';
 
       const petalAttr = petals.geometry.getAttribute('position');
@@ -346,6 +380,19 @@ export function createLife(scene, textures) {
         );
         bird.rotation.y = -a + Math.PI / 2;
         bird.scale.y = 1 + Math.sin(t * 7 + u.phase) * 0.25;
+      }
+
+      if (motes.visible) {
+        const moteAttr = motes.geometry.getAttribute('position');
+        for (let i = 0; i < MOTES; i++) {
+          const k = i * 3;
+          const s = i * 4;
+          const ph = moteSeed[s + 3];
+          motePositions[k] = moteSeed[s] + Math.sin(t * 0.19 + ph) * 2.4;
+          motePositions[k + 1] = moteSeed[s + 1] + Math.cos(t * 0.27 + ph * 1.4) * 1.1;
+          motePositions[k + 2] = moteSeed[s + 2] + Math.cos(t * 0.16 + ph * 0.9) * 2.4;
+        }
+        moteAttr.needsUpdate = true;
       }
     },
   };

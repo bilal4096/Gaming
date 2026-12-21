@@ -15,10 +15,10 @@ import {
   isInLinkedRiver,
 } from './riverRules.js';
 
-export const MAP_BOUNDS = { minX: -430, maxX: 430, minZ: -390, maxZ: 390 };
+export const MAP_BOUNDS = { minX: -430, maxX: 430, minZ: -390, maxZ: 630 };
 
 const BASE_W = 1920;
-const BASE_H = 1666;
+const BASE_H = 2277;
 
 // Hero palazzi footprints from city.js so the city center matches 1:1.
 const HERO_PALAZZI = [
@@ -88,6 +88,21 @@ const REGION_LABELS = [
   { text: 'BOTANICAL CLOISTER', x: -93, z: -7, size: 7.5, tracking: 0.12, style: 'sub', angle: 0 },
   { text: 'OBSERVATORY', x: 93, z: -61, size: 8, tracking: 0.14, style: 'sub', angle: 0 },
   { text: 'AMPHITHEATER', x: 93, z: 75, size: 8, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'MEDICI ORANGERIE', x: 206, z: -12, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'ROYAL STABLES', x: -192, z: -24, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'WHEAT FARM', x: -126, z: 191, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'ROSE BELVEDERE', x: 80, z: 178, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'NORTH TERRACE', x: 62, z: -226, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'PILGRIMS CLOISTER', x: -164, z: -220, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'TOURNAMENT ARENA', x: 16, z: 302, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'BELVEDERE MANOR', x: -32, z: -324, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'HIGHLAND BASTION', x: 312, z: -268, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'LAVENDER FIELDS', x: -362, z: 36, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'ARMILLARY PLAZA', x: 304, z: 274, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'SHEPHERDS HAMLET', x: -158, z: 312, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'SALOUM SANCTUM', x: 140, z: -312, size: 9, tracking: 0.15, style: 'sub', angle: 0 },
+  { text: 'VANITAS PAVILION', x: -155, z: -310, size: 9, tracking: 0.15, style: 'sub', angle: 0 },
+  { text: 'LUMIÈRE', x: 16, z: 488, size: 13.5, tracking: 0.22, style: 'city', angle: 0 },
   ...RAILWAY_STATIONS.map((st) => {
     const layout = computeStationLayout(st);
     const labelSide = st.id === 'station-south-gate' ? -15.5 : 14;
@@ -870,6 +885,114 @@ function paintFeatures(ctx) {
     if (isInLinkedRiver(tx, tz, 4.5)) continue;
     drawInkTree(tx, tz, 0.8 + rng() * 0.45);
   }
+
+  // Outer Frontier Districts (Tournament Arena, Belvedere Manor, Highland Bastion, Lavender Fields, Armillary Plaza, Shepherds Hamlet)
+  const arenaP = projectToBase(16, 302);
+  ctx.beginPath();
+  ctx.ellipse(arenaP.x, arenaP.y, 26 * scaleX, 18 * scaleZ, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(196, 170, 122, 0.34)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(54, 37, 21, 0.68)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  drawFootprint(-32, -324, 18, 12, 0, 0.38); // Belvedere Manor villa
+  drawFootprint(312, -268, 22, 20, 0, 0.32); // Highland Bastion courtyard
+  drawFootprint(-362, 18, 10, 8, 0, 0.36);   // Lavender farm cottage
+  const armP = projectToBase(304, 274);
+  ctx.beginPath();
+  ctx.arc(armP.x, armP.y, 16 * scaleX, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(220, 198, 152, 0.36)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(54, 37, 21, 0.68)';
+  ctx.stroke();
+  drawFootprint(-158, 305, 10, 7, 0, 0.34);  // Shepherds Hamlet cottage
+  drawFootprint(-144, 305, 8.5, 6.5, 0, 0.3); // Hay barn
+
+  // Saloum Arcane Sanctum octagonal marble plaza & inner rune ring
+  const salP = projectToBase(140, -312);
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const vx = salP.x + Math.cos(a) * 20 * scaleX;
+    const vy = salP.y + Math.sin(a) * 20 * scaleZ;
+    if (i === 0) ctx.moveTo(vx, vy);
+    else ctx.lineTo(vx, vy);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(72, 112, 156, 0.28)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(42, 62, 92, 0.78)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(salP.x, salP.y, 11 * scaleX, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(176, 134, 48, 0.8)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Vanitas Clockwork Pavilion octagonal slate plaza & brass gear ring
+  const vanP = projectToBase(-155, -310);
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const vx = vanP.x + Math.cos(a) * 19 * scaleX;
+    const vy = vanP.y + Math.sin(a) * 19 * scaleZ;
+    if (i === 0) ctx.moveTo(vx, vy);
+    else ctx.lineTo(vx, vy);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(38, 52, 92, 0.34)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(202, 162, 74, 0.82)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(vanP.x, vanP.y, 11 * scaleX, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(90, 178, 255, 0.82)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Lumière Grand Capital (296×228m — matching Crestfall main city footprint!)
+  const lumTL = projectToBase(16 - 148, 488 - 114);
+  const lumBR = projectToBase(16 + 148, 488 + 114);
+  ctx.fillStyle = 'rgba(226, 208, 178, 0.44)';
+  ctx.fillRect(lumTL.x, lumTL.y, lumBR.x - lumTL.x, lumBR.y - lumTL.y);
+  ctx.strokeStyle = 'rgba(56, 68, 102, 0.78)';
+  ctx.lineWidth = 1.8;
+  ctx.strokeRect(lumTL.x, lumTL.y, lumBR.x - lumTL.x, lumBR.y - lumTL.y);
+  // Emerald Grand Canal sweeping east-west across the entire city
+  const canTL = projectToBase(16 - 139, 488 - 13);
+  const canBR = projectToBase(16 + 139, 488 + 13);
+  ctx.fillStyle = 'rgba(72, 132, 114, 0.78)';
+  ctx.fillRect(canTL.x, canTL.y, canBR.x - canTL.x, canBR.y - canTL.y);
+  // 3 Canal bridges
+  for (const bx of [-56, 0, 75]) {
+    const bm = projectToBase(16 + bx, 488);
+    ctx.fillStyle = 'rgba(236, 224, 200, 0.92)';
+    ctx.fillRect(bm.x - 4 * scaleX, canTL.y - 1, 8 * scaleX, canBR.y - canTL.y + 2);
+  }
+  // Place Royale square & fountain
+  const prTL = projectToBase(16 - 41, 488 - 82);
+  const prBR = projectToBase(16 + 37, 488 - 26);
+  ctx.fillStyle = 'rgba(244, 232, 204, 0.56)';
+  ctx.fillRect(prTL.x, prTL.y, prBR.x - prTL.x, prBR.y - prTL.y);
+  // Grand Galerie, Mont-Lumière, Cathedral & Clocktower markers
+  const galTL = projectToBase(16 - 36, 488 + 47);
+  const galBR = projectToBase(16 + 40, 488 + 65);
+  ctx.fillStyle = 'rgba(176, 208, 236, 0.56)';
+  ctx.fillRect(galTL.x, galTL.y, galBR.x - galTL.x, galBR.y - galTL.y);
+  const mt = projectToBase(16 - 82, 488 + 66);
+  ctx.beginPath();
+  ctx.arc(mt.x, mt.y, 24 * scaleX, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(116, 126, 152, 0.45)';
+  ctx.fill();
+  const ct = projectToBase(16 + 94, 488 - 48);
+  ctx.fillStyle = 'rgba(62, 72, 98, 0.55)';
+  ctx.fillRect(ct.x - 10 * scaleX, ct.y - 22 * scaleZ, 20 * scaleX, 44 * scaleZ);
+  const clk = projectToBase(16 + 96, 488 + 58);
+  ctx.fillStyle = 'rgba(48, 56, 78, 0.65)';
+  ctx.fillRect(clk.x - 24 * scaleX, clk.y - 8 * scaleZ, 48 * scaleX, 16 * scaleZ);
 }
 
 function paintRoads(ctx, routes) {

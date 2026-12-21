@@ -11,6 +11,12 @@ import { mulberry32, clamp } from './util.js';
 import { RIVER } from './scenery.js';
 import { buildRailway } from './railway.js';
 import { computeRoofSurfaceY } from './houseRules.js';
+import { buildCountrysideEnhancement } from './countrysideEnhancement.js';
+import { buildFrontierEnhancement } from './frontierEnhancement.js';
+import { buildSaloumSanctum } from './saloumSanctum.js';
+import { buildVanitasPavilion } from './vanitasPavilion.js';
+import { buildLumiereCanal } from './lumiereCanal.js';
+import { buildFantasyAtmosphere } from './fantasyAtmosphere.js';
 
 /**
  * Crestfall outer frontier expansion:
@@ -133,6 +139,12 @@ export function buildExpansion(world, materials, textures, colliders) {
   addWestTimberBridge(root, materials);
   addFrostcrestAbbey(root, materials, textures, colliders, rng, dynamic, relics);
   const railway = buildRailway(root, materials, textures, colliders, relics, activities);
+  const countryside = buildCountrysideEnhancement(root, materials, textures, colliders, activities);
+  const frontier = buildFrontierEnhancement(root, materials, textures, colliders, activities);
+  const sanctum = buildSaloumSanctum(root, materials, textures, colliders, activities);
+  const vanitas = buildVanitasPavilion(root, materials, textures, colliders, activities);
+  const lumiere = buildLumiereCanal(root, materials, textures, colliders, activities);
+  const fantasyAtmosphere = buildFantasyAtmosphere(root);
 
   return {
     root,
@@ -142,6 +154,12 @@ export function buildExpansion(world, materials, textures, colliders) {
     update(t, dt, atmosphere) {
       const night = atmosphere?.palette?.night ?? 0;
       railway.update(t, dt);
+      countryside.update(t, atmosphere);
+      frontier.update(t);
+      sanctum.update(t);
+      vanitas.update(t);
+      lumiere.update(t, atmosphere);
+      fantasyAtmosphere.update(t, atmosphere);
       if (dynamic.windmillRotor) {
         dynamic.windmillRotor.rotation.z = -t * 0.44;
       }
@@ -1342,9 +1360,9 @@ function addFrostcrestAbbey(world, materials, textures, colliders, rng, dynamic,
   platGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
 
   const platMat = new THREE.MeshStandardMaterial({
-    map: textures.rock,
-    normalMap: textures.rockNormal,
-    normalScale: new THREE.Vector2(1.0, 1.0),
+    map: textures.grass,
+    normalMap: textures.grassNormal,
+    normalScale: new THREE.Vector2(0.85, 0.85),
     vertexColors: true,
     roughness: 0.94,
   });

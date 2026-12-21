@@ -28,7 +28,7 @@ import {
 } from './worldmap.js';
 
 const canvas = document.getElementById('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
 const gl = renderer.getContext();
 const dbgInfo = gl.getExtension('WEBGL_debug_renderer_info');
 const gpuRenderer = dbgInfo ? String(gl.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL) || '') : '';
@@ -36,13 +36,16 @@ const isSoftwareGl =
   /SwiftShader|llvmpipe|Software Rasterizer|Subzero/i.test(gpuRenderer) ||
   /SwiftShader|llvmpipe/i.test(String(gl.getParameter(gl.RENDERER) || ''));
 
-renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+const DEFAULT_DPR_CAP = 1.5;
+renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, DEFAULT_DPR_CAP));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.58;
 renderer.shadowMap.enabled = !isSoftwareGl;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xdcb488, 0.0013);
@@ -87,15 +90,15 @@ const state = {
 
 const composer = new EffectComposer(renderer);
 const ANISO_SCALE = 0.6;
-const UE_DPR_CAP = 1.6;
+const UE_DPR_CAP = 1.4;
 function renderPixelRatio() {
   if (isSoftwareGl) return 0.75;
-  return Math.min(window.devicePixelRatio || 1, state?.ueLook === false ? 2 : UE_DPR_CAP);
+  return Math.min(window.devicePixelRatio || 1, state?.ueLook === false ? DEFAULT_DPR_CAP : UE_DPR_CAP);
 }
 composer.setPixelRatio(renderPixelRatio());
 composer.setSize(window.innerWidth, window.innerHeight);
-composer.renderTarget1.samples = isSoftwareGl ? 0 : 4;
-composer.renderTarget2.samples = isSoftwareGl ? 0 : 4;
+composer.renderTarget1.samples = isSoftwareGl ? 0 : 2;
+composer.renderTarget2.samples = isSoftwareGl ? 0 : 2;
 
 const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
@@ -186,6 +189,10 @@ function sizeCinematicPasses() {
   renderer.setSize(width, height);
   composer.setPixelRatio(ratio);
   composer.setSize(width, height);
+  bloom.setSize(
+    Math.max(1, Math.round(width * ratio * 0.5)),
+    Math.max(1, Math.round(height * ratio * 0.5)),
+  );
   if (gtao.enabled) {
     gtao.setSize(
       Math.max(1, Math.round(width * ratio * ANISO_SCALE)),
@@ -206,15 +213,87 @@ sizeCinematicPasses();
 function applyShadowQuality() {
   const shadow = atmosphere.sunLight.shadow;
   const maxSize = renderer.capabilities?.maxTextureSize || 2048;
-  const size = !isSoftwareGl && state.ueLook ? Math.min(4096, maxSize) : 2048;
-  if (shadow.mapSize.x === size) return;
-  shadow.mapSize.set(size, size);
-  if (shadow.map) {
-    shadow.map.dispose();
-    shadow.map = null;
+  const size = !isSoftwareGl && state.ueLook ? Math.min(3072, maxSize) : 2048;
+  if (shadow.mapSize.x !== size) {
+    shadow.mapSize.set(size, size);
+    if (shadow.map) {
+      shadow.map.dispose();
+      shadow.map = null;
+    }
   }
+  renderer.shadowMap.needsUpdate = true;
 }
 applyShadowQuality();
+
+// Fixed-size PointLight pool: keeps exact GPU shader light count constant (no recompiles)
+// while evaluating only the nearest active lights around the camera each frame.
+const MAX_ACTIVE_POINT_LIGHTS = isSoftwareGl ? 6 : 8;
+const pooledSourceLights = [];
+scene.traverse((obj) => {
+  if (obj.isPointLight) {
+    obj.userData._poolOrigVisible = obj.visible;
+    obj.visible = false;
+    pooledSourceLights.push(obj);
+  }
+});
+const activePointLightPool = [];
+for (let i = 0; i < MAX_ACTIVE_POINT_LIGHTS; i++) {
+  const pl = new THREE.PointLight(0xffb466, 0, 1, 2);
+  pl.position.set(0, -9999, 0);
+  pl.castShadow = false;
+  scene.add(pl);
+  activePointLightPool.push(pl);
+}
+const _lightWorldPos = new THREE.Vector3();
+const _lastShadowSunPos = atmosphere.sunLight.position.clone();
+const _lightCandidates = [];
+let _lightPoolTimer = 0;
+let _shadowRefreshTimer = 0;
+
+function isHierarchyVisible(obj) {
+  let cur = obj.parent;
+  while (cur) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+
+function updatePointLightPool() {
+  const cx = camera.position.x;
+  const cy = camera.position.y;
+  const cz = camera.position.z;
+  _lightCandidates.length = 0;
+  for (let i = 0; i < pooledSourceLights.length; i++) {
+    const src = pooledSourceLights[i];
+    if (src.userData._poolOrigVisible === false || src.intensity <= 0.02) continue;
+    if (!isHierarchyVisible(src)) continue;
+    src.getWorldPosition(_lightWorldPos);
+    const dx = _lightWorldPos.x - cx;
+    const dy = _lightWorldPos.y - cy;
+    const dz = _lightWorldPos.z - cz;
+    const distSq = dx * dx + dy * dy + dz * dz;
+    const range = src.distance > 0 ? src.distance : 30;
+    const effective = distSq / Math.max(1, range * range * (0.5 + src.intensity * 0.1));
+    _lightCandidates.push({ src, x: _lightWorldPos.x, y: _lightWorldPos.y, z: _lightWorldPos.z, score: effective });
+  }
+  _lightCandidates.sort((a, b) => a.score - b.score);
+  for (let i = 0; i < activePointLightPool.length; i++) {
+    const dst = activePointLightPool[i];
+    const item = _lightCandidates[i];
+    if (item) {
+      dst.position.set(item.x, item.y, item.z);
+      dst.color.copy(item.src.color);
+      dst.intensity = item.src.intensity;
+      dst.distance = item.src.distance;
+      dst.decay = item.src.decay;
+    } else {
+      dst.intensity = 0;
+      dst.position.set(0, -9999, 0);
+    }
+  }
+}
+updatePointLightPool();
 
 /**
  * The twelve storybook places of Crestfall. Each destination carries its own
@@ -465,6 +544,171 @@ const PLACES = [
     position: [-2, 8.6, 174],
     target: [15.5, 2.6, 154],
   },
+  {
+    id: 'orangerie',
+    numeral: 'XXII',
+    name: 'Medici Orangerie',
+    sub: 'Glass conservatory, reflection pool & citrus parterres',
+    mood: 'golden',
+    sun: [15, 200],
+    cinematic: true,
+    position: [236, 16, 14],
+    target: [206, 4.5, -12],
+  },
+  {
+    id: 'stables',
+    numeral: 'XXIII',
+    name: 'Royal Stables',
+    sub: 'Tuscan stables hall, paddock ring & cypress lane',
+    mood: 'golden',
+    sun: [16, 208],
+    cinematic: false,
+    position: [-162, 16, -2],
+    target: [-192, 4, -24],
+  },
+  {
+    id: 'wheatfarm',
+    numeral: 'XXIV',
+    name: 'Golden Wheat Farm',
+    sub: 'Terraced grain fields, granary barn & stone silo',
+    mood: 'golden',
+    sun: [14, 198],
+    cinematic: true,
+    position: [-98, 16, 168],
+    target: [-126, 4, 191],
+  },
+  {
+    id: 'belvedere',
+    numeral: 'XXV',
+    name: 'Rose Belvedere',
+    sub: 'Marble pavilion overlooking the South Valley Arno',
+    mood: 'golden',
+    sun: [15, 212],
+    cinematic: true,
+    position: [108, 15, 158],
+    target: [80, 4, 178],
+  },
+  {
+    id: 'northterrace',
+    numeral: 'XXVI',
+    name: 'North Terrace',
+    sub: 'Stone lookout colonnade facing the Citadel & Viaduct',
+    mood: 'twilight',
+    sun: [5, 240],
+    cinematic: true,
+    position: [88, 16, -200],
+    target: [62, 4, -226],
+  },
+  {
+    id: 'pilgrims',
+    numeral: 'XXVII',
+    name: 'Pilgrims Cloister',
+    sub: 'Cypress shrine garden along the Frostcrest road',
+    mood: 'twilight',
+    sun: [5.5, 236],
+    cinematic: false,
+    position: [-138, 15, -198],
+    target: [-164, 4, -220],
+  },
+  {
+    id: 'arena',
+    numeral: 'XXVIII',
+    name: 'Tournament Arena',
+    sub: 'Elliptical jousting lists & royal crimson pavilion',
+    mood: 'golden',
+    sun: [15, 204],
+    cinematic: true,
+    position: [52, 24, 336],
+    target: [16, 3, 302],
+  },
+  {
+    id: 'manor',
+    numeral: 'XXIX',
+    name: 'Belvedere Manor',
+    sub: 'Hilltop Tuscan villa, lavender parterres & basin',
+    mood: 'golden',
+    sun: [16, 195],
+    cinematic: true,
+    position: [-4, 18, -288],
+    target: [-32, 4, -324],
+  },
+  {
+    id: 'bastion',
+    numeral: 'XXX',
+    name: 'Highland Bastion',
+    sub: 'Crenellated watchtower & blazing coastal beacon',
+    mood: 'twilight',
+    sun: [5.5, 242],
+    cinematic: true,
+    position: [278, 22, -234],
+    target: [312, 6, -268],
+  },
+  {
+    id: 'lavender',
+    numeral: 'XXXI',
+    name: 'Lavender Fields',
+    sub: 'San Michele apiary, cottage & fragrant purple rows',
+    mood: 'golden',
+    sun: [16, 214],
+    cinematic: false,
+    position: [-330, 18, 66],
+    target: [-362, 3, 32],
+  },
+  {
+    id: 'armillary',
+    numeral: 'XXXII',
+    name: 'Armillary Plaza',
+    sub: 'Rotating brass celestial sphere & solstice obelisks',
+    mood: 'twilight',
+    sun: [5, 238],
+    cinematic: true,
+    position: [276, 18, 304],
+    target: [304, 4, 274],
+  },
+  {
+    id: 'hamlet',
+    numeral: 'XXXIII',
+    name: 'Shepherds Hamlet',
+    sub: 'Valverde stone cottage, hay barn & grazing flock',
+    mood: 'golden',
+    sun: [15, 220],
+    cinematic: false,
+    position: [-128, 16, 336],
+    target: [-158, 3, 312],
+  },
+  {
+    id: 'saloum',
+    numeral: 'XXXIV',
+    name: 'Saloum Sanctum',
+    sub: 'Floating arcane spell circles & dual-cast crystal spire',
+    mood: 'twilight',
+    sun: [5.5, 238],
+    cinematic: true,
+    position: [174, 24, -270],
+    target: [140, 12, -312],
+  },
+  {
+    id: 'vanitas',
+    numeral: 'XXXV',
+    name: 'Vanitas Pavilion',
+    sub: 'Clockwork Gothic arches, blue grimoire & crimson moon',
+    mood: 'night',
+    sun: [22, 224],
+    cinematic: true,
+    position: [-122, 19, -264],
+    target: [-155, 11, -310],
+  },
+  {
+    id: 'lumiere',
+    numeral: 'XXXVI',
+    name: 'Lumière',
+    sub: 'Full sister capital: Grand Canal, Cathedral, Mont-Lumière & Clocktower',
+    mood: 'golden',
+    sun: [18, 248],
+    cinematic: true,
+    position: [142, 34, 514],
+    target: [-28, 12, 488],
+  },
 ];
 
 /**
@@ -516,6 +760,21 @@ const WALK_SPAWNS = {
   observatory: { x: 86.2, z: -53.2, y: 0, lookX: 93, lookZ: -61 },
   amphitheater: { x: 93, z: 75.2, y: 0, lookX: 93, lookZ: 69.8 },
   railway: { x: 15.5, z: 152.9, y: STATION_PLATFORM.deckY, lookX: 11.5, lookZ: 157.5 },
+  orangerie: { x: 206, z: 8, y: 0, lookX: 206, lookZ: -12 },
+  stables: { x: -192, z: -2, y: 0, lookX: -192, lookZ: -24 },
+  wheatfarm: { x: -126, z: 176, y: 0, lookX: -126, lookZ: 191 },
+  belvedere: { x: 80, z: 164, y: 0, lookX: 80, lookZ: 178 },
+  northterrace: { x: 62, z: -208, y: 0, lookX: 62, lookZ: -226 },
+  pilgrims: { x: -164, z: -202, y: 0, lookX: -164, lookZ: -220 },
+  arena: { x: 16, z: 308, y: 0, lookX: 16, lookZ: 286 },
+  manor: { x: -32, z: -311, y: 0.48, lookX: -32, lookZ: -329 },
+  bastion: { x: 312, z: -252, y: 0.14, lookX: 308, lookZ: -272 },
+  lavender: { x: -362, z: 54, y: 0.12, lookX: -362, lookZ: 24 },
+  armillary: { x: 304, z: 283, y: 0.6, lookX: 304, lookZ: 274 },
+  hamlet: { x: -158, z: 326, y: 0, lookX: -158, lookZ: 308 },
+  saloum: { x: 140, z: -292, y: 0.64, lookX: 140, lookZ: -312 },
+  vanitas: { x: -155, z: -290, y: 0.66, lookX: -155, lookZ: -310 },
+  lumiere: { x: 14, z: 436, y: 1.66, lookX: 14, lookZ: 488 },
 };
 for (const place of PLACES) place.walk = WALK_SPAWNS[place.id] ?? null;
 
@@ -535,39 +794,39 @@ const placeByKey = new Map(PLACES.filter((place) => place.key).map((place) => [p
  */
 const MOODS = {
   golden: {
-    haze: 1.28,
-    bloom: 0.42,
-    bloomThreshold: 0.85,
-    shaft: 0.12,
+    haze: 1.52,
+    bloom: 0.46,
+    bloomThreshold: 0.84,
+    shaft: 0.14,
     exposure: 0.72,
-    fogHigh: 0xead9bd,
-    fogLow: 0xd9ad7c,
+    fogHigh: 0xf0e0c4,
+    fogLow: 0xdcb080,
     sunElevation: 12,
     sunAzimuth: 25,
     hillsNear: 0xffffff,
     hillsFar: 0xffffff,
   },
   twilight: {
-    haze: 1.55,
-    bloom: 0.62,
-    bloomThreshold: 0.72,
-    shaft: 0.09,
-    exposure: 0.9,
-    fogHigh: 0x9c8aa2,
-    fogLow: 0xd08a76,
+    haze: 1.95,
+    bloom: 0.68,
+    bloomThreshold: 0.7,
+    shaft: 0.11,
+    exposure: 0.92,
+    fogHigh: 0x8b7ea8,
+    fogLow: 0xc98996,
     sunElevation: 4,
     sunAzimuth: 248,
     hillsNear: 0xd8babc,
     hillsFar: 0xb3a7bb,
   },
   night: {
-    haze: 1.85,
-    bloom: 0.78,
-    bloomThreshold: 0.6,
-    shaft: 0.06,
-    exposure: 1.08,
-    fogHigh: 0x101d34,
-    fogLow: 0x1b2c47,
+    haze: 2.35,
+    bloom: 0.84,
+    bloomThreshold: 0.58,
+    shaft: 0.08,
+    exposure: 1.1,
+    fogHigh: 0x0e1d3a,
+    fogLow: 0x1e385c,
     sunElevation: 26,
     sunAzimuth: 215,
     hillsNear: 0x5b7192,
@@ -2324,6 +2583,18 @@ function walkInteract() {
       showToast('The Civic Stage lantern footlights brighten for evening verse', 3400);
     } else if (act.type === 'railway-station') {
       startTrainRide(act.stationId);
+    } else if (act.type === 'vanitas') {
+      audio.chime();
+      showToast('The Book of Vanitas hums with cobalt clockwork light beneath the Crimson Moon', 3800);
+    } else if (act.type === 'lumiere') {
+      audio.chime();
+      showToast('Sunlit breeze rustles vintage prints and poetry along the emerald quays of Lumière', 3800);
+    } else if (act.type === 'lumiere-fountain') {
+      audio.chime();
+      showToast('Arcing water dances across the Baroque basin of Place Royale', 3600);
+    } else if (act.type === 'lumiere-galerie') {
+      audio.bell();
+      showToast('Golden light streams through the vaulted skylight of the Grand Galerie', 3600);
     }
   }
   updateWalkInteraction();
@@ -3803,6 +4074,21 @@ function tick() {
   updateEyeAdaptation(dt);
   updateTemporalAA();
   applyTemporalJitter();
+
+  _lightPoolTimer -= dt;
+  if (_lightPoolTimer <= 0) {
+    _lightPoolTimer = 0.08;
+    updatePointLightPool();
+  }
+  if (renderer.shadowMap.enabled) {
+    _shadowRefreshTimer -= dt;
+    const sunMoved = atmosphere.sunLight.position.distanceToSquared(_lastShadowSunPos) > 0.25;
+    if (sunMoved || _shadowRefreshTimer <= 0) {
+      _lastShadowSunPos.copy(atmosphere.sunLight.position);
+      _shadowRefreshTimer = 0.45;
+      renderer.shadowMap.needsUpdate = true;
+    }
+  }
 
   composer.render();
   clearTemporalJitter();
