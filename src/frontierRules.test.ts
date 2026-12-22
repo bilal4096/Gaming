@@ -27,7 +27,7 @@ function minDistToRail(r: { x: number; z: number; hw: number; hd: number }) {
 
 test('all frontier regions sit cleanly inside MAP_BOUNDS and outside walled city', () => {
   for (const r of FRONTIER_REGIONS) {
-    assert.ok(r.x - r.hw >= -418 && r.x + r.hw <= 418, `${r.id} X out of bounds`);
+    assert.ok(r.x - r.hw >= -418 && r.x + r.hw <= 748, `${r.id} X out of bounds`);
     assert.ok(r.z - r.hd >= -378 && r.z + r.hd <= 618, `${r.id} Z out of bounds`);
     assert.equal(isOutsideWalledCity(r.x, r.z, r.hw, r.hd, 6), true, `${r.id} too close to city wall`);
     assert.ok(distanceToOutskirtCluster(r.x, r.z) >= 50, `${r.id} too close to outskirt villa cluster`);

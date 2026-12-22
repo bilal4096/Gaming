@@ -150,7 +150,7 @@ export function buildFantasyAtmosphere(world) {
           float dist = length(vWorldXZ);
           // Keep the walled city core crisp & readable; drift tendrils gently along outer walls & valley
           float cityClear = smoothstep(68.0, 155.0, dist);
-          float outerFade = 1.0 - smoothstep(640.0, 820.0, dist);
+          float outerFade = 1.0 - smoothstep(760.0, 960.0, dist);
           // Subtle river basin boost running near z ≈ -110.. -140
           float riverBand = exp(-pow((vWorldXZ.y + 122.0) / 62.0, 2.0)) * 0.65;
           vec2 uv = vWorldXZ * uFreq + vec2(uTime * uSpeed, -uTime * uSpeed * 0.55);
@@ -167,9 +167,9 @@ export function buildFantasyAtmosphere(world) {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(1140, 1140), mat);
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(1680, 1480), mat);
     plane.rotation.x = -Math.PI / 2;
-    plane.position.y = y;
+    plane.position.set(160, y, 40);
     plane.renderOrder = 3;
     return plane;
   };
@@ -243,6 +243,11 @@ export function buildFantasyAtmosphere(world) {
   addBank(112, 8.5, 548, 76, 28, colArcaneMist, 0.36, 1.8, 4.4);
   addBank(-66, 9.0, 554, 72, 26, colGoldMist, 0.32, 2.9, 5.6);
   addBank(110, 6.5, 438, 68, 24, colGoldMist, 0.28, 4.1, 6.2);
+
+  // Vanitas Region moonlit valley mist banks
+  addBank(492, 10.0, -32, 82, 26, colArcaneMist, 0.30, 0.9, 5.2);
+  addBank(602, 14.0, -56, 92, 30, colNightMist, 0.32, 2.1, 4.8);
+  addBank(648, 8.0, 96, 68, 24, colArcaneMist, 0.28, 3.4, 5.0);
 
   // Whispering Woods & outer frontier drifting fog bands
   const outerSpots = [

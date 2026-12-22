@@ -26,6 +26,11 @@ import {
   terrainElevationAt,
   MAP_BOUNDS,
 } from './worldmap.js';
+import {
+  VANITAS_REGION,
+  vanitasLocalHeightAt,
+  computeQuestProgress,
+} from './vanitasRegionRules.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
@@ -709,6 +714,83 @@ const PLACES = [
     position: [142, 34, 514],
     target: [-28, 12, 488],
   },
+  {
+    id: 'vanitas-region',
+    numeral: 'XXXVII',
+    name: 'Vanitas Region',
+    sub: 'The Land of Night and Roses — Balcony Overlook & Full Moon',
+    mood: 'night',
+    sun: [18, 200],
+    cinematic: true,
+    position: [VANITAS_REGION.x - 108, 29, VANITAS_REGION.z + 124],
+    target: [VANITAS_REGION.x + 6, 17, VANITAS_REGION.z - 36],
+  },
+  {
+    id: 'vanitas-cathedral',
+    numeral: 'XXXVIII',
+    name: 'Vanitas Cathedral',
+    sub: 'Soaring Gothic spires, rose window & moonlit carillon',
+    mood: 'night',
+    sun: [20, 210],
+    cinematic: true,
+    position: [VANITAS_REGION.x + 42, 56, VANITAS_REGION.z - 6],
+    target: [VANITAS_REGION.x + 40, 44, VANITAS_REGION.z - 76],
+  },
+  {
+    id: 'vanitas-royal',
+    numeral: 'XXXIX',
+    name: 'The Royal District',
+    sub: 'Tiered cobalt-slate townhouses & glowing amber avenues',
+    mood: 'night',
+    sun: [20, 215],
+    cinematic: true,
+    position: [VANITAS_REGION.x + 12, 28, VANITAS_REGION.z + 44],
+    target: [VANITAS_REGION.x + 46, 14, VANITAS_REGION.z - 16],
+  },
+  {
+    id: 'vanitas-estate',
+    numeral: 'XL',
+    name: "Noé's Estate",
+    sub: 'Hilltop Gothic château overlooking the twilight rose valley',
+    mood: 'night',
+    sun: [20, 205],
+    cinematic: true,
+    position: [VANITAS_REGION.x - 98, 36, VANITAS_REGION.z - 10],
+    target: [VANITAS_REGION.x - 58, 24, VANITAS_REGION.z - 58],
+  },
+  {
+    id: 'vanitas-roses',
+    numeral: 'XLI',
+    name: 'Rose Fields',
+    sub: 'Blooming purple & crimson terraces beneath the rotating windmill',
+    mood: 'twilight',
+    sun: [14, 210],
+    cinematic: true,
+    position: [VANITAS_REGION.x - 62, 22, VANITAS_REGION.z + 56],
+    target: [VANITAS_REGION.x - 108, 12, VANITAS_REGION.z - 8],
+  },
+  {
+    id: 'vanitas-village',
+    numeral: 'XLII',
+    name: 'Countryside Village',
+    sub: 'Riverside waterwheel mill, stone bridges & strolling lanterns',
+    mood: 'night',
+    sun: [18, 200],
+    cinematic: true,
+    position: [VANITAS_REGION.x - 36, 16, VANITAS_REGION.z + 104],
+    target: [VANITAS_REGION.x + 6, 6, VANITAS_REGION.z + 68],
+  },
+  {
+    id: 'vanitas-chapel',
+    numeral: 'XLIII',
+    name: 'Forgotten Chapel',
+    sub: 'Cliffside Gothic sanctuary above the cascading waterfalls',
+    mood: 'night',
+    sun: [20, 210],
+    cinematic: true,
+    position: [VANITAS_REGION.x + 68, 22, VANITAS_REGION.z + 114],
+    target: [VANITAS_REGION.x + 98, 16, VANITAS_REGION.z + 74],
+  },
 ];
 
 /**
@@ -775,6 +857,55 @@ const WALK_SPAWNS = {
   saloum: { x: 140, z: -292, y: 0.64, lookX: 140, lookZ: -312 },
   vanitas: { x: -155, z: -290, y: 0.66, lookX: -155, lookZ: -310 },
   lumiere: { x: 14, z: 436, y: 1.66, lookX: 14, lookZ: 488 },
+  'vanitas-region': {
+    x: VANITAS_REGION.x - 92,
+    z: VANITAS_REGION.z + 102,
+    y: vanitasLocalHeightAt(-92, 102) + 0.1,
+    lookX: VANITAS_REGION.x + 36,
+    lookZ: VANITAS_REGION.z - 68,
+  },
+  'vanitas-cathedral': {
+    x: VANITAS_REGION.x + 40,
+    z: VANITAS_REGION.z - 48,
+    y: vanitasLocalHeightAt(40, -48) + 0.1,
+    lookX: VANITAS_REGION.x + 40,
+    lookZ: VANITAS_REGION.z - 76,
+  },
+  'vanitas-royal': {
+    x: VANITAS_REGION.x + 38,
+    z: VANITAS_REGION.z + 2,
+    y: vanitasLocalHeightAt(38, 2) + 0.1,
+    lookX: VANITAS_REGION.x + 42,
+    lookZ: VANITAS_REGION.z - 32,
+  },
+  'vanitas-estate': {
+    x: VANITAS_REGION.x - 58,
+    z: VANITAS_REGION.z - 38,
+    y: vanitasLocalHeightAt(-58, -38) + 0.1,
+    lookX: VANITAS_REGION.x - 58,
+    lookZ: VANITAS_REGION.z - 58,
+  },
+  'vanitas-roses': {
+    x: VANITAS_REGION.x - 94,
+    z: VANITAS_REGION.z + 26,
+    y: vanitasLocalHeightAt(-94, 26) + 0.1,
+    lookX: VANITAS_REGION.x - 110,
+    lookZ: VANITAS_REGION.z - 12,
+  },
+  'vanitas-village': {
+    x: VANITAS_REGION.x - 10,
+    z: VANITAS_REGION.z + 52,
+    y: vanitasLocalHeightAt(-10, 52) + 0.1,
+    lookX: VANITAS_REGION.x + 10,
+    lookZ: VANITAS_REGION.z + 80,
+  },
+  'vanitas-chapel': {
+    x: VANITAS_REGION.x + 92,
+    z: VANITAS_REGION.z + 64,
+    y: vanitasLocalHeightAt(92, 64) + 0.1,
+    lookX: VANITAS_REGION.x + 98,
+    lookZ: VANITAS_REGION.z + 74,
+  },
 };
 for (const place of PLACES) place.walk = WALK_SPAWNS[place.id] ?? null;
 
@@ -1264,10 +1395,11 @@ function syncRelicMeshes() {
   for (const r of relics) {
     const claimed = collectedRelics.has(r.id);
     if (r.orb) r.orb.visible = !claimed;
+    if (r.mesh) r.mesh.visible = !claimed;
     if (r.halo) r.halo.visible = !claimed;
   }
   if (walkRelicCount) {
-    const total = relics.length || 17;
+    const total = relics.length || 24;
     walkRelicCount.textContent = `${collectedRelics.size} / ${total} relics`;
   }
 }
@@ -1282,6 +1414,68 @@ function saveRelics() {
 }
 
 syncRelicMeshes();
+
+const VANITAS_QUEST_KEY = 'crestfall.vanitasQuest.v1';
+const vanitasQuestBtn = document.getElementById('vanitas-quest');
+const vqCountEl = document.getElementById('vq-count');
+const vqTitleEl = document.getElementById('vq-title');
+const vqSubEl = document.getElementById('vq-sub');
+
+function loadVanitasQuest() {
+  try {
+    const raw = window.localStorage.getItem(VANITAS_QUEST_KEY);
+    const ids = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+const vanitasQuestDone = loadVanitasQuest();
+
+function syncVanitasQuestHud() {
+  const prog = computeQuestProgress(vanitasQuestDone);
+  if (vqCountEl) vqCountEl.textContent = `${prog.done} / ${prog.total}`;
+  if (vqTitleEl) {
+    vqTitleEl.textContent = prog.complete ? 'Vanitas Region Mastered' : (prog.nextStep?.area ?? 'Explore the Vanitas Region');
+  }
+  if (vqSubEl) {
+    vqSubEl.textContent = prog.complete
+      ? 'All 8 moonlit landmarks discovered'
+      : (prog.nextStep?.prompt ?? 'The Land of Night and Roses');
+  }
+}
+
+function completeVanitasQuestStep(id) {
+  if (!id || vanitasQuestDone.has(id)) return false;
+  vanitasQuestDone.add(id);
+  try {
+    window.localStorage.setItem(VANITAS_QUEST_KEY, JSON.stringify([...vanitasQuestDone]));
+  } catch {
+    // Session-only fallback.
+  }
+  syncVanitasQuestHud();
+  return true;
+}
+
+if (vanitasQuestBtn) {
+  vanitasQuestBtn.addEventListener('click', () => {
+    const prog = computeQuestProgress(vanitasQuestDone);
+    const targetId = prog.nextStep
+      ? (prog.nextStep.id === 'vanitas-balcony' ? 'vanitas-region' : prog.nextStep.id === 'vanitas-windmill' ? 'vanitas-roses' : prog.nextStep.id)
+      : 'vanitas-region';
+    if (presets[targetId]) {
+      flyTo(targetId);
+      showToast(
+        prog.complete
+          ? 'Vanitas Region — Returning to the Balcony Overlook'
+          : `Main Quest · ${prog.nextStep.prompt}`,
+        3600,
+      );
+    }
+  });
+}
+syncVanitasQuestHud();
 
 function buildPlacesGallery() {
   if (!placesGrid) return;
@@ -2595,6 +2789,41 @@ function walkInteract() {
     } else if (act.type === 'lumiere-galerie') {
       audio.bell();
       showToast('Golden light streams through the vaulted skylight of the Grand Galerie', 3600);
+    } else if (act.type === 'vanitas-balcony') {
+      completeVanitasQuestStep(act.id);
+      audio.chime();
+      showToast('Crimson rose petals swirl around the balcony overlook beneath the full moon', 3800);
+    } else if (act.type === 'vanitas-roses') {
+      completeVanitasQuestStep(act.id);
+      audio.chime();
+      showToast('You gather luminous twilight roses from the terraced hillside fields', 3600);
+    } else if (act.type === 'vanitas-windmill') {
+      completeVanitasQuestStep(act.id);
+      world.vanitasRegion?.triggerWindmill?.();
+      audio.whoosh();
+      showToast('A night gust catches the ridge windmill sails, turning them swiftly', 3600);
+    } else if (act.type === 'vanitas-estate') {
+      completeVanitasQuestStep(act.id);
+      audio.bell();
+      showToast("The courtyard chime echoes across Noé's moonlit Gothic estate", 3600);
+    } else if (act.type === 'vanitas-village') {
+      completeVanitasQuestStep(act.id);
+      audio.whoosh();
+      showToast('Sapphire river water drives the timber wheel of the Countryside Village mill', 3600);
+    } else if (act.type === 'vanitas-royal') {
+      completeVanitasQuestStep(act.id);
+      audio.chime();
+      showToast('Warm amber lanterns light the cobbled midnight stalls of the Royal District', 3600);
+    } else if (act.type === 'vanitas-cathedral') {
+      completeVanitasQuestStep(act.id);
+      world.vanitasRegion?.triggerCarillon?.();
+      audio.bell();
+      showToast('The Great Moonlit Carillon of Vanitas Cathedral resonates across the valley!', 4000);
+    } else if (act.type === 'vanitas-chapel') {
+      completeVanitasQuestStep(act.id);
+      world.vanitasRegion?.triggerChapelCandles?.();
+      audio.chime();
+      showToast('Vigil candles blaze to life on the terrace of the Forgotten Chapel', 3800);
     }
   }
   updateWalkInteraction();

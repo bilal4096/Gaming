@@ -14,11 +14,16 @@ import {
   QUARRY_BRIDGE,
   isInLinkedRiver,
 } from './riverRules.js';
+import {
+  VANITAS_REGION,
+  VANITAS_RIVER_POINTS,
+  vanitasRegionHeightAt,
+} from './vanitasRegionRules.js';
 
-export const MAP_BOUNDS = { minX: -430, maxX: 430, minZ: -390, maxZ: 630 };
+export const MAP_BOUNDS = { minX: -430, maxX: 760, minZ: -390, maxZ: 630 };
 
-const BASE_W = 1920;
-const BASE_H = 2277;
+const BASE_W = 2400;
+const BASE_H = 2057;
 
 // Hero palazzi footprints from city.js so the city center matches 1:1.
 const HERO_PALAZZI = [
@@ -103,6 +108,13 @@ const REGION_LABELS = [
   { text: 'SALOUM SANCTUM', x: 140, z: -312, size: 9, tracking: 0.15, style: 'sub', angle: 0 },
   { text: 'VANITAS PAVILION', x: -155, z: -310, size: 9, tracking: 0.15, style: 'sub', angle: 0 },
   { text: 'LUMIÈRE', x: 16, z: 488, size: 13.5, tracking: 0.22, style: 'city', angle: 0 },
+  { text: 'VANITAS REGION', x: 560, z: 164, size: 16, tracking: 0.24, style: 'region', angle: 0 },
+  { text: 'VANITAS CATHEDRAL', x: 600, z: -44, size: 9.5, tracking: 0.16, style: 'sub', angle: 0 },
+  { text: "NOÉ'S ESTATE", x: 502, z: -26, size: 9, tracking: 0.15, style: 'sub', angle: 0 },
+  { text: 'ROSE FIELDS', x: 466, z: 48, size: 9, tracking: 0.15, style: 'sub', angle: 0 },
+  { text: 'ROYAL DISTRICT', x: 602, z: 18, size: 9, tracking: 0.15, style: 'sub', angle: 0 },
+  { text: 'COUNTRYSIDE VILLAGE', x: 544, z: 90, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
+  { text: 'FORGOTTEN CHAPEL', x: 658, z: 106, size: 8.5, tracking: 0.14, style: 'sub', angle: 0 },
   ...RAILWAY_STATIONS.map((st) => {
     const layout = computeStationLayout(st);
     const labelSide = st.id === 'station-south-gate' ? -15.5 : 14;
@@ -137,6 +149,7 @@ export function terrainElevationAt(x, z) {
     ridgeHeightAt(x, z),
     vineyardHeightAt(x, z),
     abbeyHeightAt(x, z),
+    vanitasRegionHeightAt(x, z),
     castleHeightAt(x, z) ?? 0,
   );
   // Subtle valley rim foothills beyond r ~ 340m (with river valley notch E/W).
@@ -993,6 +1006,44 @@ function paintFeatures(ctx) {
   const clk = projectToBase(16 + 96, 488 + 58);
   ctx.fillStyle = 'rgba(48, 56, 78, 0.65)';
   ctx.fillRect(clk.x - 24 * scaleX, clk.y - 8 * scaleZ, 48 * scaleX, 16 * scaleZ);
+
+  // Vanitas Region — The Land of Night and Roses (304×256m eastern territory)
+  const vrTL = projectToBase(VANITAS_REGION.x - VANITAS_REGION.hw, VANITAS_REGION.z - VANITAS_REGION.hd);
+  const vrBR = projectToBase(VANITAS_REGION.x + VANITAS_REGION.hw, VANITAS_REGION.z + VANITAS_REGION.hd);
+  ctx.fillStyle = 'rgba(116, 128, 178, 0.28)';
+  ctx.fillRect(vrTL.x, vrTL.y, vrBR.x - vrTL.x, vrBR.y - vrTL.y);
+  ctx.strokeStyle = 'rgba(182, 152, 86, 0.85)';
+  ctx.lineWidth = 2.0;
+  ctx.strokeRect(vrTL.x, vrTL.y, vrBR.x - vrTL.x, vrBR.y - vrTL.y);
+
+  // Rose Fields magenta-violet meadow wash
+  const rfP = projectToBase(VANITAS_REGION.x - 94, VANITAS_REGION.z + 16);
+  ctx.beginPath();
+  ctx.ellipse(rfP.x, rfP.y, 44 * scaleX, 34 * scaleZ, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(176, 78, 148, 0.42)';
+  ctx.fill();
+
+  // Moonlit winding sapphire river
+  ctx.save();
+  ctx.strokeStyle = 'rgba(54, 98, 184, 0.78)';
+  ctx.lineWidth = Math.max(8, 22 * scaleX);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  VANITAS_RIVER_POINTS.forEach(([lx, lz], i) => {
+    const p = projectToBase(VANITAS_REGION.x + lx, VANITAS_REGION.z + lz);
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.stroke();
+  ctx.restore();
+
+  // Landmarks: Cathedral, Noé's Estate, Royal District, Chapel
+  drawFootprint(VANITAS_REGION.x + 40, VANITAS_REGION.z - 76, 68, 34, 0, 0.62);
+  drawFootprint(VANITAS_REGION.x - 58, VANITAS_REGION.z - 58, 36, 22, 0.28, 0.55);
+  drawFootprint(VANITAS_REGION.x + 42, VANITAS_REGION.z - 12, 98, 48, 0, 0.34);
+  drawFootprint(VANITAS_REGION.x + 98, VANITAS_REGION.z + 74, 14, 18, -0.35, 0.58);
+  drawFootprint(VANITAS_REGION.x - 92, VANITAS_REGION.z + 102, 26, 12, 0.56, 0.48);
 }
 
 function paintRoads(ctx, routes) {

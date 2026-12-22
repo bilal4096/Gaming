@@ -14,6 +14,7 @@ export const FRONTIER_REGIONS = [
   { id: 'saloum-sanctum', name: 'SALOUM SANCTUM', x: 140, z: -312, hw: 28, hd: 28 },
   { id: 'vanitas-pavilion', name: 'VANITAS PAVILION', x: -155, z: -310, hw: 24, hd: 24 },
   { id: 'lumiere-canal', name: 'LUMIÈRE', x: 16, z: 488, hw: 148, hd: 114 },
+  { id: 'vanitas-region', name: 'VANITAS REGION', x: 560, z: 32, hw: 152, hd: 128 },
 ];
 
 export const EXISTING_MAJOR_LANDMARKS = [

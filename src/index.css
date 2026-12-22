@@ -2590,3 +2590,92 @@ body.photo-active .world-map {
     display: none;
   }
 }
+
+/* ---------------- Vanitas Region Main Quest Tracker ---------------- */
+
+.vanitas-quest {
+  bottom: clamp(64px, 6vw, 76px);
+  right: clamp(18px, 3vw, 40px);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 300px;
+  padding: 10px 14px;
+  background: rgba(14, 18, 38, 0.9);
+  border: 1px solid rgba(209, 174, 102, 0.62);
+  border-radius: 4px;
+  box-shadow: 0 10px 28px rgba(4, 6, 18, 0.55);
+  color: var(--parchment);
+  font-family: var(--sans);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.vanitas-quest:hover {
+  transform: translateY(-2px);
+  border-color: rgba(235, 200, 124, 0.92);
+  background: rgba(20, 26, 54, 0.95);
+}
+
+.vq-badge {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(215, 182, 110, 0.75);
+  background: rgba(180, 48, 92, 0.24);
+  color: #f4d388;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+}
+
+.vq-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vq-kicker {
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #e4be6c;
+}
+
+.vq-title {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  color: #f6efe2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vq-sub {
+  font-size: 10px;
+  color: rgba(226, 218, 240, 0.76);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vq-arrow {
+  font-size: 18px;
+  color: #e4be6c;
+  margin-left: 2px;
+}
+
+@media (max-width: 720px) {
+  .vanitas-quest {
+    right: 12px;
+    bottom: 64px;
+    max-width: 230px;
+    padding: 8px 10px;
+  }
+}
+

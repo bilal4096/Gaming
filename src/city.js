@@ -111,6 +111,7 @@ export function buildWorld(scene, materials, textures, atmosphere) {
     roads,
     life,
     railway: expansion.railway,
+    vanitasRegion: expansion.vanitasRegion,
   };
 }
 
@@ -119,9 +120,9 @@ export function buildWorld(scene, materials, textures, atmosphere) {
 /* ------------------------------------------------------------------ */
 
 function addGround(world, materials, textures) {
-  const earth = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), materials.earth);
+  const earth = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2400), materials.earth);
   earth.rotation.x = -Math.PI / 2;
-  earth.position.y = -0.07;
+  earth.position.set(160, -0.07, 40);
   earth.receiveShadow = true;
   world.add(earth);
 
@@ -201,14 +202,18 @@ function addGround(world, materials, textures) {
 function addHills(world, materials) {
   addHillRing(world, 455, 18, 22, materials.hillsNear, 1.7, 0x3e5a36, 0x7e8d58, {
     gaps: [
+      { angle: 0.0, width: 0.44 },
       { angle: 0.897, width: 0.58 },
       { angle: Math.PI / 2, width: 0.62 },
     ],
   });
   addHillRing(world, 610, 32, 30, materials.hillsFar, 4.3, 0x4c6448, 0x96a275, {
-    gaps: [{ angle: Math.PI / 2, width: 0.44 }],
+    gaps: [
+      { angle: 0.0, width: 0.36 },
+      { angle: Math.PI / 2, width: 0.44 },
+    ],
   });
-  addHillRing(world, 800, 44, 42, materials.hillsFar, 7.6, 0x63776c, 0xa9b090);
+  addHillRing(world, 860, 46, 44, materials.hillsFar, 7.6, 0x526478, 0x8ea0b8);
 }
 
 function addHillRing(world, radius, base, amplitude, material, seed, bottomHex, topHex, options = {}) {

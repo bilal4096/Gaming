@@ -15,6 +15,8 @@ import { buildCountrysideEnhancement } from './countrysideEnhancement.js';
 import { buildFrontierEnhancement } from './frontierEnhancement.js';
 import { buildSaloumSanctum } from './saloumSanctum.js';
 import { buildVanitasPavilion } from './vanitasPavilion.js';
+import { buildVanitasRegion } from './vanitasRegion.js';
+import { vanitasRegionHeightAt } from './vanitasRegionRules.js';
 import { buildLumiereCanal } from './lumiereCanal.js';
 import { buildFantasyAtmosphere } from './fantasyAtmosphere.js';
 
@@ -106,7 +108,7 @@ export function abbeyHeightAt(x, z) {
 }
 
 export function expansionHeightAt(x, z) {
-  let y = Math.max(vineyardHeightAt(x, z), abbeyHeightAt(x, z));
+  let y = Math.max(vineyardHeightAt(x, z), abbeyHeightAt(x, z), vanitasRegionHeightAt(x, z));
   const pier = harborPierHeightAt(x, z);
   if (pier !== null && pier > y) y = pier;
   const bridge = westBridgeHeightAt(x, z);
@@ -143,6 +145,7 @@ export function buildExpansion(world, materials, textures, colliders) {
   const frontier = buildFrontierEnhancement(root, materials, textures, colliders, activities);
   const sanctum = buildSaloumSanctum(root, materials, textures, colliders, activities);
   const vanitas = buildVanitasPavilion(root, materials, textures, colliders, activities);
+  const vanitasRegion = buildVanitasRegion(root, materials, textures, colliders, activities, relics);
   const lumiere = buildLumiereCanal(root, materials, textures, colliders, activities);
   const fantasyAtmosphere = buildFantasyAtmosphere(root);
 
@@ -151,6 +154,7 @@ export function buildExpansion(world, materials, textures, colliders) {
     relics,
     activities,
     railway,
+    vanitasRegion,
     update(t, dt, atmosphere) {
       const night = atmosphere?.palette?.night ?? 0;
       railway.update(t, dt);
@@ -158,6 +162,7 @@ export function buildExpansion(world, materials, textures, colliders) {
       frontier.update(t);
       sanctum.update(t);
       vanitas.update(t);
+      vanitasRegion.update(t, atmosphere);
       lumiere.update(t, atmosphere);
       fantasyAtmosphere.update(t, atmosphere);
       if (dynamic.windmillRotor) {
