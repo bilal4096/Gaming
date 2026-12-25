@@ -9,6 +9,12 @@ import {
 import { clamp, mulberry32 } from './util.js';
 import { buildKeepAndCitadelExpansion } from './citadel.js';
 import { MAIN_RIVER, SAMPLED_CHANNELS, QUARRY_BRIDGE } from './riverRules.js';
+import {
+  ALPINE_SPIRES,
+  fbm2D,
+  ridgedFbm2D,
+  sampleAlpineHeight,
+} from './mountainTerrain.js';
 
 /**
  * Photorealistic Arno river valley, three-arch cutwater stone viaduct,
@@ -167,15 +173,96 @@ function createLocalMaterials(textures, waterUniforms, materials) {
       metalness: 0.02,
       flatShading: false,
     }),
-    mountain: new THREE.MeshStandardMaterial({
-      map: textures.rock,
-      normalMap: textures.rockNormal,
-      normalScale: new THREE.Vector2(1.05, 1.05),
-      roughness: 0.94,
-      metalness: 0.0,
-      vertexColors: true,
-      fog: true,
-    }),
+    mountain: (() => {
+      const mat = new THREE.MeshStandardMaterial({
+        normalMap: textures.rockNormal,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughness: 0.96,
+        metalness: 0.0,
+        envMapIntensity: 0.28,
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        fog: true,
+      });
+      mat.customProgramCacheKey = () => 'alpine-mountain-strata-v2';
+      mat.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vMtnWorldPos;\nvarying vec3 vMtnWorldNormal;')
+          .replace(
+            '#include <project_vertex>',
+            `#include <project_vertex>
+            vMtnWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+            vMtnWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`,
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            varying vec3 vMtnWorldPos;
+            varying vec3 vMtnWorldNormal;
+            float mtnHash(vec2 p) {
+              p = fract(p * vec2(123.34, 456.21));
+              p += dot(p, p + 45.32);
+              return fract(p.x * p.y);
+            }
+            float mtnNoise(vec2 p) {
+              vec2 i = floor(p);
+              vec2 f = fract(p);
+              f = f * f * (3.0 - 2.0 * f);
+              float a = mtnHash(i);
+              float b = mtnHash(i + vec2(1.0, 0.0));
+              float c = mtnHash(i + vec2(0.0, 1.0));
+              float d = mtnHash(i + vec2(1.0, 1.0));
+              return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+            }
+            float mtnFbm(vec2 p) {
+              float s = 0.0;
+              float a = 0.5;
+              mat2 rot = mat2(0.86, -0.51, 0.51, 0.86);
+              for (int i = 0; i < 4; i++) {
+                s += a * mtnNoise(p);
+                p = rot * p * 2.08;
+                a *= 0.5;
+              }
+              return s;
+            }`,
+          )
+          .replace(
+            '#include <map_fragment>',
+            `#include <map_fragment>
+            // World-space procedural rock strata, fracture micro-relief, and slope-aware snowpack.
+            vec3 mN = normalize(vMtnWorldNormal);
+            float mUp = clamp(abs(mN.y), 0.0, 1.0);
+            float cliffMask = 1.0 - smoothstep(0.46, 0.82, mUp);
+            float rockDetail = mtnFbm(vMtnWorldPos.xz * 0.014 + vec2(vMtnWorldPos.y * 0.008));
+            float microGrain = mtnNoise(vMtnWorldPos.xz * 0.055 + vMtnWorldPos.y * 0.032);
+            float faultWarp = mtnFbm(vMtnWorldPos.xz * 0.0045) * 26.0;
+            float strata = sin((vMtnWorldPos.y + faultWarp) * 0.16);
+            float strataFine = sin((vMtnWorldPos.y - faultWarp * 0.4) * 0.48);
+            float bandShade = 0.88 + 0.08 * strata + 0.05 * strataFine + (rockDetail - 0.5) * 0.22 + (microGrain - 0.5) * 0.08;
+
+            vec3 baseRock = mix(diffuseColor.rgb, vec3(0.24, 0.30, 0.38), cliffMask * 0.42);
+            vec3 sunlitRock = baseRock * bandShade;
+            // Subtle cool slate darkening in deep shadow ribs and lower rock faces
+            float ribDarken = smoothstep(0.22, 0.72, rockDetail);
+            sunlitRock = mix(sunlitRock * vec3(0.76, 0.82, 0.92), sunlitRock * vec3(1.06, 1.03, 0.98), ribDarken);
+
+            // Per-pixel organic snow accumulation broken up by rock ribs and slope steepness
+            float altNorm = clamp(vMtnWorldPos.y / 285.0, 0.0, 1.15);
+            float snowDrift = (rockDetail - 0.5) * 0.24 + (microGrain - 0.5) * 0.08;
+            float snowHeight = smoothstep(0.44 + snowDrift, 0.76 + snowDrift, altNorm);
+            float snowSlope = smoothstep(0.38, 0.76, mUp);
+            float snowMask = snowHeight * (0.14 + 0.86 * snowSlope);
+            vec3 snowCol = vec3(0.84, 0.87, 0.91) * (0.94 + 0.08 * microGrain);
+            diffuseColor.rgb = mix(sunlitRock, snowCol, clamp(snowMask, 0.0, 0.92));
+
+            // Gentle valley mist settling thicker in low basins than high sunlit peaks
+            float valleyMist = (1.0 - smoothstep(10.0, 165.0, vMtnWorldPos.y)) * 0.14;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.58, 0.60), valleyMist);`,
+          );
+      };
+      return mat;
+    })(),
     bridgeShadow: new THREE.MeshBasicMaterial({
       map: textures.glow,
       color: 0x091314,
@@ -1096,7 +1183,9 @@ function addCastle(world, materials, local, textures, dynamic, colliders, rng) {
     group.add(banner);
   }
 
-  const castleStone = new THREE.Mesh(mergeSafe(stone), local.castleStone);
+  const castleStoneGeo = mergeSafe(stone);
+  applyTriplanarUVs(castleStoneGeo, 0.14);
+  const castleStone = new THREE.Mesh(castleStoneGeo, local.castleStone);
   castleStone.castShadow = true;
   castleStone.receiveShadow = true;
   group.add(castleStone);
@@ -1136,7 +1225,7 @@ function addCastle(world, materials, local, textures, dynamic, colliders, rng) {
   for (const x of [-3.6, 3.6]) {
     const sprite = new THREE.Sprite(materials.glowSprite);
     sprite.position.set(x, 4.8, 13.4);
-    sprite.scale.set(2.6, 2.6, 1);
+    sprite.scale.set(1.75, 1.75, 1);
     group.add(sprite);
   }
 
@@ -1157,7 +1246,9 @@ function addCastle(world, materials, local, textures, dynamic, colliders, rng) {
     stair.translate(0, -CASTLE.top + height / 2, zStart + (i + 0.5) * dz);
     stairParts.push(stair);
   }
-  const stairs = new THREE.Mesh(mergeSafe(stairParts), local.castleStone);
+  const stairGeo = mergeSafe(stairParts);
+  applyTriplanarUVs(stairGeo, 0.14);
+  const stairs = new THREE.Mesh(stairGeo, local.castleStone);
   stairs.castShadow = true;
   stairs.receiveShadow = true;
   group.add(stairs);
@@ -1193,8 +1284,8 @@ function addFlag(group, materials, local, dynamic, x, y, z, phase) {
 }
 
 function addCrag(world, local, rng) {
-  // High-resolution stratified limestone cliff crag
-  const geometry = new THREE.CylinderGeometry(22.2, 37.5, CASTLE.top, 40, 12, false);
+  // High-resolution stratified sunlit Tuscan limestone cliff crag
+  const geometry = new THREE.CylinderGeometry(22.4, 41.5, CASTLE.top, 48, 16, false);
   geometry.translate(0, CASTLE.top / 2, 0);
 
   const pos = geometry.attributes.position;
@@ -1207,36 +1298,38 @@ function addCrag(world, local, rng) {
     const radius = Math.hypot(x, z);
     if (radius < 0.01) continue;
 
-    // Sedimentary cliff shelves + vertical fault ribs
-    const shelf = Math.sin(t * Math.PI * 5.0 + Math.sin(angle * 3) * 0.7) * 0.045 * (1 - 0.4 * t);
+    // Stepped limestone strata shelves + jagged vertical cliff buttresses
+    const shelf = Math.sin(t * Math.PI * 6.0 + Math.sin(angle * 3) * 0.85) * 0.055 * (1 - 0.35 * t);
     const rib =
-      (0.14 * Math.sin(angle * 3 + 1.7) +
-        0.09 * Math.sin(angle * 7 + 4.1) +
-        0.05 * Math.cos(angle * 13 + 0.9)) *
-      (1 - 0.32 * t);
-    const bump = 1 + rib + shelf;
-    const newY = y + Math.sin(angle * 5 + 2.2) * 0.35 * (1 - t);
+      (0.16 * Math.sin(angle * 3 + 1.7) +
+        0.11 * Math.sin(angle * 7 + 4.1) +
+        0.06 * Math.cos(angle * 13 + 0.9)) *
+      (1 - 0.28 * t);
+    // Natural base flare into valley terrain so crag never looks dropped onto a flat disc
+    const baseFlare = Math.pow(1 - t, 3.0) * 0.18;
+    const bump = 1 + rib + shelf + baseFlare;
+    const newY = y + Math.sin(angle * 5 + 2.2) * 0.42 * (1 - t);
     pos.setXYZ(i, x * bump, newY, z * bump);
   }
 
   geometry.computeVertexNormals();
-  applyTriplanarUVs(geometry, 0.14);
+  applyTriplanarUVs(geometry, 0.12);
 
   const norm = geometry.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
-  const low = new THREE.Color(0x525244);
-  const mid = new THREE.Color(0x7c745f);
-  const high = new THREE.Color(0x9a8c72);
-  const mossColor = new THREE.Color(0x556c3c);
+  const low = new THREE.Color(0x6d6755);
+  const mid = new THREE.Color(0x9a8d73);
+  const high = new THREE.Color(0xbfae90);
+  const mossColor = new THREE.Color(0x627c44);
   const c = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
     const ny = norm.getY(i);
     const t = clamp(y / CASTLE.top, 0, 1);
-    c.copy(low).lerp(t < 0.55 ? mid : high, t < 0.55 ? t / 0.55 : (t - 0.55) / 0.45);
-    if (ny > 0.52) {
-      c.lerp(mossColor, clamp((ny - 0.52) / 0.38, 0, 1) * 0.55);
+    c.copy(low).lerp(t < 0.5 ? mid : high, t < 0.5 ? t / 0.5 : (t - 0.5) / 0.5);
+    if (ny > 0.46) {
+      c.lerp(mossColor, clamp((ny - 0.46) / 0.36, 0, 1) * 0.62);
     }
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
@@ -1253,14 +1346,17 @@ function addCrag(world, local, rng) {
 
   // Sculpted mossy apron outcrops on the crag crown
   const outcrops = [];
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 14; i++) {
     const angle = rng() * Math.PI * 2;
     const r = 12.5 + rng() * 9.5;
-    const stone = makeSculptedRock(0.9 + rng() * 1.45, 2, i * 2.1 + 1.3, {
-      scaleX: 1.35,
+    const stone = makeSculptedRock(1.0 + rng() * 1.55, 2, i * 2.1 + 1.3, {
+      scaleX: 1.4,
       scaleY: 0.55 + rng() * 0.45,
-      scaleZ: 1.15,
+      scaleZ: 1.2,
       mossTop: true,
+      baseHex: 0x8d8470,
+      highHex: 0xb2a58c,
+      mossHex: 0x627c44,
     });
     stone.rotateY(rng() * Math.PI);
     stone.translate(
@@ -1275,21 +1371,27 @@ function addCrag(world, local, rng) {
   outcropMesh.receiveShadow = true;
   world.add(outcropMesh);
 
-  // Sculpted talus boulders at the base of the crag
+  // Low terraced limestone ledges & talus boulders blending the cliff base naturally (kept clear of the south gate & stair)
   const boulders = [];
-  for (let i = 0; i < 11; i++) {
-    const angle = rng() * Math.PI * 2;
-    const r = 25 + rng() * 14;
-    const boulder = makeSculptedRock(1.4 + rng() * 2.2, 2, i * 3.7 + 0.4, {
-      scaleX: 1.25,
-      scaleY: 0.58 + rng() * 0.35,
-      scaleZ: 1.05,
+  for (let i = 0; i < 16; i++) {
+    const angle = (i / 16) * Math.PI * 2 + (rng() - 0.5) * 0.22;
+    // Keep the south approach (+Z, angle ~ Math.PI/2) unobstructed so the gatehouse & stair stay dramatic
+    const distFromSouth = Math.abs(Math.atan2(Math.sin(angle - Math.PI / 2), Math.cos(angle - Math.PI / 2)));
+    if (distFromSouth < 0.52) continue;
+    const r = 28 + rng() * 11;
+    const boulder = makeSculptedRock(2.4 + rng() * 2.1, 3, i * 3.7 + 0.4, {
+      scaleX: 1.55,
+      scaleY: 0.42 + rng() * 0.24,
+      scaleZ: 1.25,
       mossTop: true,
+      baseHex: 0x8e8571,
+      highHex: 0xb6a88f,
+      mossHex: 0x627c44,
     });
-    boulder.rotateY(rng() * Math.PI);
+    boulder.rotateY(angle + rng() * 0.5);
     boulder.translate(
       CASTLE.x + Math.cos(angle) * r,
-      -0.1,
+      -0.25 + rng() * 0.5,
       CASTLE.z + Math.sin(angle) * r,
     );
     boulders.push(boulder);
@@ -1489,39 +1591,17 @@ function addRiverside(world, materials, local, rng) {
 /* Alpine Mountains                                                    */
 /* ------------------------------------------------------------------ */
 
-function addMountains(world, local, rng) {
-  const peaks = [
-    [-820, -860, 260, 290],
-    [-400, -1010, 305, 315],
-    [130, -990, 280, 295],
-    [620, -860, 240, 275],
-    [940, -430, 225, 265],
-    [990, 140, 210, 260],
-    [740, 710, 195, 275],
-    [210, 940, 185, 280],
-    [-420, 910, 210, 275],
-    [-870, 620, 225, 265],
-    [-1040, 120, 240, 270],
-    [-1010, -440, 255, 275],
-  ];
-
+function addMountains(world, local) {
   const parts = [];
-  for (let i = 0; i < peaks.length; i++) {
-    const [x, z, height, radius] = peaks[i];
-    const seed = i * 2.37 + 0.8;
 
-    const main = makeMountainGeometry(radius, height, seed, rng);
-    main.translate(x, -4, z);
-    parts.push(main);
+  // 1) High-resolution continuous displaced alpine amphitheater surrounding the valley.
+  parts.push(makeAlpineRangeRing(720, 1780, 288, 32));
 
-    const shoulder = makeMountainGeometry(radius * 0.74, height * 0.62, seed + 4.1, rng);
-    const side = i % 2 === 0 ? 1 : -1;
-    shoulder.translate(x + side * radius * 0.52, -4, z + radius * 0.22);
-    parts.push(shoulder);
-
-    const spur = makeMountainGeometry(radius * 0.48, height * 0.44, seed + 8.4, rng);
-    spur.translate(x - side * radius * 0.55, -4, z - radius * 0.12);
-    parts.push(spur);
+  // 2) Sculpted Dolomite/Alpine spire massifs fused smoothly into the ridge crest.
+  for (const spire of ALPINE_SPIRES) {
+    const peak = makeDisplacedPeak(spire);
+    peak.translate(spire.x, -8, spire.z);
+    parts.push(peak);
   }
 
   const mesh = new THREE.Mesh(mergeSafe(parts), local.mountain);
@@ -1530,71 +1610,144 @@ function addMountains(world, local, rng) {
   world.add(mesh);
 }
 
-function makeMountainGeometry(radius, height, seed) {
-  // High-resolution radial cone grid sculpted via ridged multifractal displacement
-  const geometry = new THREE.ConeGeometry(radius, height, 32, 12, true);
-  geometry.translate(0, height / 2, 0);
+/**
+ * Generates a continuous annular terrain mesh displaced by band-limited ridged multifractal
+ * heightfield math with clean planar UVs (avoiding axis-switching seams across triangles).
+ */
+function makeAlpineRangeRing(innerR, outerR, angSegs, radSegs) {
+  const cols = radSegs + 1;
+  const vertCount = (angSegs + 1) * cols;
+  const positions = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const indices = [];
 
+  for (let i = 0; i <= angSegs; i++) {
+    const a = (i / angSegs) * Math.PI * 2;
+    const cosA = Math.cos(a);
+    const sinA = Math.sin(a);
+    for (let j = 0; j < cols; j++) {
+      const u = j / radSegs;
+      const r = innerR + (outerR - innerR) * u;
+      const x = cosA * r;
+      const z = sinA * r - 20;
+      const y = sampleAlpineHeight(x, z, r, a, innerR, outerR);
+      const vIdx = i * cols + j;
+      positions[vIdx * 3] = x;
+      positions[vIdx * 3 + 1] = y;
+      positions[vIdx * 3 + 2] = z;
+      uvs[vIdx * 2] = x * 0.015;
+      uvs[vIdx * 2 + 1] = z * 0.015;
+    }
+  }
+
+  for (let i = 0; i < angSegs; i++) {
+    for (let j = 0; j < radSegs; j++) {
+      const a = i * cols + j;
+      const b = a + 1;
+      const c = (i + 1) * cols + j;
+      const d = c + 1;
+      indices.push(a, b, d, a, d, c);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  paintAlpineVertexColors(geometry, 275);
+  return geometry;
+}
+
+/**
+ * Generates an elongated, smooth high-resolution alpine massif peak displaced with
+ * band-limited ridged multifractal spines so ridges stay crisp with zero faceted triangles.
+ */
+function makeDisplacedPeak({ height, radius, seed, stretchAngle = 0, stretchRatio = 1.48 }) {
+  const segs = 72;
+  const geometry = new THREE.PlaneGeometry(radius * 2.18, radius * 2.18, segs, segs);
+  geometry.rotateX(-Math.PI / 2);
+
+  const cosS = Math.cos(stretchAngle);
+  const sinS = Math.sin(stretchAngle);
   const pos = geometry.attributes.position;
+
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const t = clamp(y / height, 0, 1);
-    const angle = Math.atan2(z, x);
-    const radiusAt = Math.hypot(x, z);
-    if (radiusAt < 0.01) {
-      // Slightly offset summit spire organically
-      pos.setXYZ(i, Math.cos(seed) * radius * 0.05, height * (0.98 + 0.04 * Math.sin(seed)), Math.sin(seed) * radius * 0.05);
+    const ox = pos.getX(i);
+    const oz = pos.getZ(i);
+
+    // Rotate into ridge-axis space to form real knife-edge ridges instead of round cones.
+    const rx = (ox * cosS - oz * sinS) / stretchRatio;
+    const rz = ox * sinS + oz * cosS;
+    const dNorm = Math.hypot(rx, rz) / radius;
+
+    if (dNorm >= 1.0) {
+      pos.setY(i, -10);
       continue;
     }
 
-    // Ridged multifractal spires + glacial gullies
-    const r1 = 1 - Math.abs(Math.sin(angle * 3.0 + seed + t * 0.8));
-    const r2 = 1 - Math.abs(Math.sin(angle * 7.0 - seed * 1.9 + t * 1.4));
-    const r3 = Math.sin(angle * 11.0 + seed * 3.1) * 0.5 + 0.5;
-    const ridgeWeight = (r1 * 0.55 + r2 * 0.30 + r3 * 0.15);
+    // Concave alpine falloff flaring gracefully into broad talus skirts.
+    const cone = Math.pow(1.0 - dNorm, 1.38);
+    // Frequencies strictly below Nyquist for segs=72 so triangles stay silky smooth.
+    const rMain = ridgedFbm2D(ox * 0.0024 + seed, oz * 0.0024 - seed * 0.6, 5, seed);
+    const rSub = ridgedFbm2D(ox * 0.0044 - seed * 1.1, oz * 0.0044 + seed * 0.8, 3, seed + 17);
+    const massif = fbm2D(ox * 0.0019, oz * 0.0019, 3, seed + 41);
 
-    const expand = 0.84 + ridgeWeight * 0.42 * (1 - 0.3 * t);
-    const lift = 0.90 + ridgeWeight * 0.18 + 0.06 * Math.sin(t * Math.PI * 3.0 + angle * 4.0);
-    pos.setXYZ(i, x * expand, y * lift, z * expand);
+    // Subtle lateral crest skew avoids symmetric pyramid cones.
+    const crestSkew = 1.0 - Math.min(1, Math.abs(rx / (radius * 0.28))) * 0.12;
+    const ridgeBoost = 0.56 + Math.pow(rMain, 1.08) * 0.48 + rSub * 0.14 + massif * 0.14;
+    const edgeFade = THREE.MathUtils.smoothstep(1.0 - dNorm, 0.0, 0.30);
+    const y = -10 + (height * cone * ridgeBoost * crestSkew + 10) * edgeFade;
+    pos.setY(i, y);
   }
 
   geometry.computeVertexNormals();
-  applyTriplanarUVs(geometry, 0.022);
+  // Clean planar world-scaled UVs for rockNormal without triplanar triangle-boundary seams.
+  const uvs = geometry.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    uvs.setXY(i, pos.getX(i) * 0.014, pos.getZ(i) * 0.014);
+  }
+  uvs.needsUpdate = true;
+  paintAlpineVertexColors(geometry, height);
+  return geometry;
+}
 
+/**
+ * Shared base geological altitude + slope vertex painter for Crestfall's alpine range.
+ * Per-pixel snowpack, rock strata, and micro-relief are refined in local.mountain's fragment shader.
+ */
+function paintAlpineVertexColors(geometry, refHeight) {
+  const pos = geometry.attributes.position;
   const norm = geometry.attributes.normal;
   const count = pos.count;
   const colors = new Float32Array(count * 3);
-  const forest = new THREE.Color(0x3a4834);
-  const rockLow = new THREE.Color(0x4b4c42);
-  const rockMid = new THREE.Color(0x6b6759);
-  const rockHigh = new THREE.Color(0x888172);
-  const snow = new THREE.Color(0xf7f2e8);
+
+  const forest = new THREE.Color(0x283c2b);
+  const rockLow = new THREE.Color(0x364454);
+  const rockMid = new THREE.Color(0x526072);
+  const rockHigh = new THREE.Color(0x758292);
+  const scree = new THREE.Color(0x706c64);
   const c = new THREE.Color();
 
   for (let i = 0; i < count; i++) {
-    const x = pos.getX(i);
     const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const ny = norm.getY(i);
-    const t = clamp(y / height, 0, 1);
+    const ny = Math.abs(norm.getY(i));
+    const t = clamp(y / Math.max(1, refHeight), 0, 1.15);
+    const steep = 1 - THREE.MathUtils.smoothstep(ny, 0.42, 0.84);
 
-    if (t < 0.24) {
-      c.copy(forest).lerp(rockLow, t / 0.24);
-    } else if (t < 0.6) {
-      c.copy(rockLow).lerp(rockMid, (t - 0.24) / 0.36);
+    if (t < 0.28) {
+      c.copy(forest).lerp(rockLow, clamp(t / 0.28 + steep * 0.55, 0, 1));
+    } else if (t < 0.62) {
+      c.copy(rockLow).lerp(rockMid, (t - 0.28) / 0.34);
     } else {
-      c.copy(rockMid).lerp(rockHigh, (t - 0.6) / 0.4);
+      c.copy(rockMid).lerp(rockHigh, clamp((t - 0.62) / 0.42, 0, 1));
     }
 
-    // Slope-aware snowpack: snow settles on gentler ledges & upper ridges,
-    // leaving sheer cliff faces exposed dark granite.
-    const snowLine = 0.44 + Math.sin(seed * 2.3 + Math.atan2(z, x) * 4.0) * 0.08;
-    const slopeHold = THREE.MathUtils.smoothstep(ny, 0.36, 0.72);
-    if (t > snowLine) {
-      const altMix = clamp((t - snowLine) / 0.16, 0, 1);
-      c.lerp(snow, altMix * (0.35 + 0.65 * slopeHold));
+    // Sheer rock walls stay dramatic cool blue-slate granite, gentler benches catch scree.
+    if (steep > 0.32 && t > 0.14) {
+      c.lerp(rockLow, (steep - 0.32) * 0.64);
+    } else if (t > 0.30 && t < 0.62) {
+      c.lerp(scree, 0.20);
     }
 
     colors[i * 3] = c.r;
@@ -1603,7 +1756,6 @@ function makeMountainGeometry(radius, height, seed) {
   }
 
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  return geometry;
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32, pick } from './util.js';
 import { mergeSafe, makeHipRoof, makeGableRoof } from './geometry.js';
+import { sampleFoothillHeight } from './mountainTerrain.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildProps } from './props.js';
 import { buildScenery } from './scenery.js';
@@ -129,11 +130,11 @@ function addGround(world, materials, textures) {
   const cityStone = new THREE.MeshStandardMaterial({
     map: textures.paving,
     normalMap: textures.pavingNormal,
-    normalScale: new THREE.Vector2(1.38, 1.38),
-    roughnessMap: textures.pavingRough,
-    color: 0xe6dbc6,
-    roughness: 0.92,
-    envMapIntensity: 1.25,
+    normalScale: new THREE.Vector2(0.72, 0.72),
+    color: 0xc9b9a0,
+    roughness: 0.96,
+    metalness: 0.0,
+    envMapIntensity: 0.28,
   });
   const city = new THREE.Mesh(new THREE.PlaneGeometry(300, 280), cityStone);
   city.rotation.x = -Math.PI / 2;
@@ -144,11 +145,11 @@ function addGround(world, materials, textures) {
   const plazaMat = new THREE.MeshStandardMaterial({
     map: textures.plaza,
     normalMap: textures.plazaNormal,
-    normalScale: new THREE.Vector2(1.42, 1.42),
-    roughnessMap: textures.plazaRough,
-    color: 0xece1cd,
-    roughness: 0.88,
-    envMapIntensity: 1.35,
+    normalScale: new THREE.Vector2(0.82, 0.82),
+    color: 0xd0c1a8,
+    roughness: 0.95,
+    metalness: 0.0,
+    envMapIntensity: 0.34,
   });
   const plaza = new THREE.Mesh(new THREE.PlaneGeometry(58, 48), plazaMat);
   plaza.rotation.x = -Math.PI / 2;
@@ -177,22 +178,29 @@ function addGround(world, materials, textures) {
   ring.receiveShadow = true;
   world.add(ring);
 
-  // Renaissance inlaid travertine paving bands framing the Piazza bays
-  const inlayMat = materials.trim;
+  // Renaissance inlaid weathered travertine paving bands framing the Piazza bays
+  const inlayMat = new THREE.MeshStandardMaterial({
+    normalMap: textures.ashlarNormal,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughnessMap: textures.ashlarRough,
+    color: 0xbcae95,
+    roughness: 0.96,
+    envMapIntensity: 0.36,
+  });
   const inlayParts = [];
   for (const ix of [-20, -8, 4, 16]) {
-    const bandZ = new THREE.BoxGeometry(0.42, 0.02, 47.4);
-    bandZ.translate(ix, 0.018, -4);
+    const bandZ = new THREE.BoxGeometry(0.28, 0.014, 47.4);
+    bandZ.translate(ix, 0.016, -4);
     inlayParts.push(bandZ);
   }
   for (const iz of [-20, -10, 0, 10]) {
-    const bandX = new THREE.BoxGeometry(57.4, 0.02, 0.42);
-    bandX.translate(0, 0.018, iz);
+    const bandX = new THREE.BoxGeometry(57.4, 0.014, 0.28);
+    bandX.translate(0, 0.016, iz);
     inlayParts.push(bandX);
   }
-  const inlayOuter = new THREE.RingGeometry(6.8, 7.22, 64);
+  const inlayOuter = new THREE.RingGeometry(6.8, 7.12, 64);
   inlayOuter.rotateX(-Math.PI / 2);
-  inlayOuter.translate(-8, 0.028, -10);
+  inlayOuter.translate(-8, 0.022, -10);
   inlayParts.push(inlayOuter);
   const inlayMesh = new THREE.Mesh(mergeSafe(inlayParts), inlayMat);
   inlayMesh.receiveShadow = true;
@@ -200,71 +208,141 @@ function addGround(world, materials, textures) {
 }
 
 function addHills(world, materials) {
-  addHillRing(world, 455, 18, 22, materials.hillsNear, 1.7, 0x3e5a36, 0x7e8d58, {
+  // High-resolution displaced rocky ridges & sub-alpine foothills leading into the alpine massif.
+  addHillRing(world, 465, 22, 48, materials.hillsNear, 1.7, 0x263d26, 0x5d6262, {
+    radialWidth: 165,
+    radialSteps: 14,
+    segments: 240,
+    ridgeScale: 0.0052,
+    crestPos: 0.58,
+    snowLine: 999,
     gaps: [
-      { angle: 0.0, width: 0.44 },
-      { angle: 0.897, width: 0.58 },
-      { angle: Math.PI / 2, width: 0.62 },
+      { angle: 0.0, width: 0.44, feather: 0.14 },
+      { angle: 0.897, width: 0.58, feather: 0.16 },
+      { angle: Math.PI / 2, width: 0.62, feather: 0.16 },
     ],
   });
-  addHillRing(world, 610, 32, 30, materials.hillsFar, 4.3, 0x4c6448, 0x96a275, {
+  addHillRing(world, 645, 44, 82, materials.hillsFar, 4.3, 0x2a4030, 0x586370, {
+    radialWidth: 230,
+    radialSteps: 14,
+    segments: 256,
+    ridgeScale: 0.0038,
+    crestPos: 0.56,
+    snowLine: 118,
     gaps: [
-      { angle: 0.0, width: 0.36 },
-      { angle: Math.PI / 2, width: 0.44 },
+      { angle: 0.0, width: 0.36, feather: 0.15 },
+      { angle: Math.PI / 2, width: 0.46, feather: 0.16 },
     ],
   });
-  addHillRing(world, 860, 46, 44, materials.hillsFar, 7.6, 0x526478, 0x8ea0b8);
+  addHillRing(world, 880, 68, 128, materials.hillsFar, 7.6, 0x314350, 0x627080, {
+    radialWidth: 320,
+    radialSteps: 16,
+    segments: 272,
+    ridgeScale: 0.0029,
+    crestPos: 0.54,
+    snowLine: 142,
+    gaps: [
+      { angle: 0.0, width: 0.24, feather: 0.18 },
+      { angle: Math.PI / 2, width: 0.28, feather: 0.18 },
+    ],
+  });
 }
 
 function addHillRing(world, radius, base, amplitude, material, seed, bottomHex, topHex, options = {}) {
-  const segments = 240;
-  const positions = [];
-  const uvs = [];
-  const colors = [];
-  const indices = [];
-  const heights = [];
-  const bottom = new THREE.Color(bottomHex);
-  const top = new THREE.Color(topHex);
+  const segments = options.segments ?? 240;
+  const radialSteps = options.radialSteps ?? 14;
+  const radialWidth = options.radialWidth ?? radius * 0.28;
+  const innerR = radius - radialWidth * 0.52;
+  const outerR = radius + radialWidth * 0.48;
+  const ridgeScale = options.ridgeScale ?? 0.0042;
+  const crestPos = options.crestPos ?? 0.56;
+  const snowLine = options.snowLine ?? 999;
   const gaps = options.gaps ?? (options.gapAngle !== undefined ? [{ angle: options.gapAngle, width: options.gapWidth }] : []);
+
+  const ringCols = radialSteps + 1;
+  const positions = new Float32Array((segments + 1) * ringCols * 3);
+  const uvs = new Float32Array((segments + 1) * ringCols * 2);
+  const indices = [];
+
   for (let i = 0; i <= segments; i++) {
     const a = (i / segments) * Math.PI * 2;
-    const inGap = gaps.some(
-      (g) => Math.abs(Math.atan2(Math.sin(a - g.angle), Math.cos(a - g.angle))) < g.width,
-    );
-    const h =
-      base +
-      amplitude *
-        (0.42 +
-          0.24 * Math.sin(a * 3 + seed) +
-          0.18 * Math.sin(a * 7 + seed * 2.3) +
-          0.12 * Math.sin(a * 13 + seed * 4.1) +
-          0.05 * Math.cos(a * 23 + seed * 1.3));
-    heights.push(inGap ? -2 : Math.max(4, h));
-  }
-  for (let i = 0; i <= segments; i++) {
-    const a = (i / segments) * Math.PI * 2;
-    const x = Math.cos(a) * radius;
-    const z = Math.sin(a) * radius - 20;
-    const midR = radius * 0.94;
-    const mx = Math.cos(a) * midR;
-    const mz = Math.sin(a) * midR - 20;
-    // Two-tier sloped hill profile so MeshStandardMaterial catches sunlit slopes cleanly
-    positions.push(mx, -2, mz, x, heights[i], z);
-    uvs.push(i / 8, 0, i / 8, 1);
-    colors.push(bottom.r, bottom.g, bottom.b, top.r, top.g, top.b);
-    if (i < segments) {
-      const k = i * 2;
-      indices.push(k, k + 1, k + 3, k, k + 3, k + 2);
+    const cosA = Math.cos(a);
+    const sinA = Math.sin(a);
+    for (let j = 0; j < ringCols; j++) {
+      const u = j / radialSteps;
+      const r = innerR + (outerR - innerR) * u;
+      const x = cosA * r;
+      const z = sinA * r - 20;
+      const y = sampleFoothillHeight(x, z, u, a, {
+        base,
+        amplitude,
+        seed,
+        gaps,
+        ridgeScale,
+        crestPos,
+      });
+      const vIdx = i * ringCols + j;
+      positions[vIdx * 3] = x;
+      positions[vIdx * 3 + 1] = y;
+      positions[vIdx * 3 + 2] = z;
+      uvs[vIdx * 2] = x * 0.022;
+      uvs[vIdx * 2 + 1] = z * 0.022;
     }
   }
+
+  for (let i = 0; i < segments; i++) {
+    for (let j = 0; j < radialSteps; j++) {
+      const a = i * ringCols + j;
+      const b = a + 1;
+      const c = (i + 1) * ringCols + j;
+      const d = c + 1;
+      indices.push(a, b, d, a, d, c);
+    }
+  }
+
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
+
+  // Slope- & elevation-aware vertex coloring: deep forest base, dark slate-granite cliff ribs, subtle snow crests.
+  const norm = geometry.attributes.normal;
+  const colors = new Float32Array((segments + 1) * ringCols * 3);
+  const bottom = new THREE.Color(bottomHex);
+  const rock = new THREE.Color(topHex);
+  const cliff = new THREE.Color(0x3a4654);
+  const scree = new THREE.Color(0x747066);
+  const snow = new THREE.Color(0xe0e4e9);
+  const col = new THREE.Color();
+
+  const maxH = base + amplitude * 1.45;
+  for (let v = 0; v < norm.count; v++) {
+    const y = positions[v * 3 + 1];
+    const ny = Math.abs(norm.getY(v));
+    const hT = THREE.MathUtils.clamp((y + 2) / Math.max(1, maxH), 0, 1);
+    const steep = 1 - THREE.MathUtils.smoothstep(ny, 0.44, 0.90);
+
+    col.copy(bottom).lerp(rock, THREE.MathUtils.clamp(hT * 0.85 + steep * 0.72, 0, 1));
+    if (steep > 0.20) {
+      col.lerp(cliff, (steep - 0.20) * 0.80);
+    } else if (hT > 0.56) {
+      col.lerp(scree, (hT - 0.56) * 0.48);
+    }
+    if (y > snowLine) {
+      const sMix = THREE.MathUtils.clamp((y - snowLine) / 48, 0, 1);
+      const hold = THREE.MathUtils.smoothstep(ny, 0.36, 0.78);
+      col.lerp(snow, sMix * (0.20 + 0.80 * hold));
+    }
+    colors[v * 3] = col.r;
+    colors[v * 3 + 1] = col.g;
+    colors[v * 3 + 2] = col.b;
+  }
+
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
+  mesh.receiveShadow = false;
   world.add(mesh);
 }
 

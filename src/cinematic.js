@@ -126,7 +126,7 @@ export function createSkyEnvironment(renderer, scene) {
     const previous = target;
     target = next;
     scene.environment = next.texture;
-    scene.environmentIntensity = palette.night > 0.7 ? 0.56 : palette.night > 0.2 ? 0.58 : 0.55;
+    scene.environmentIntensity = palette.night > 0.7 ? 0.68 : palette.night > 0.2 ? 0.62 : 0.58;
     lastKey = key;
 
     if (previous) previous.dispose();

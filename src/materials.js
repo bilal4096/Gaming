@@ -37,11 +37,12 @@ export function createMaterials(textures) {
     const mat = new THREE.MeshStandardMaterial({
       map: isSlate ? textures.slate : textures.roof,
       normalMap: isSlate ? textures.slateNormal : textures.roofNormal,
-      normalScale: new THREE.Vector2(isSlate ? 1.28 : 1.58, isSlate ? 1.28 : 1.58),
-      roughnessMap: isSlate ? textures.slateRough : textures.roofRough,
-      roughness: 1.0,
-      metalness: isSlate ? 0.08 : 0.0,
-      color,
+      normalScale: new THREE.Vector2(isSlate ? 0.62 : 1.35, isSlate ? 0.62 : 1.35),
+      roughnessMap: isSlate ? null : textures.roofRough,
+      roughness: isSlate ? 0.88 : 1.0,
+      metalness: 0.0,
+      envMapIntensity: isSlate ? 0.30 : 0.48,
+      color: isSlate ? 0x626b7c : color,
     });
     applyMasonryWeathering(mat, { dampHeight: 0.0, dampDarken: 0.0, macroAmp: 0.16, scale: 0.17, streakAmp: 0.04, mossAmp: 0.0, roofMode: !isSlate });
     return mat;
@@ -60,23 +61,24 @@ export function createMaterials(textures) {
   const ashlar = new THREE.MeshStandardMaterial({
     map: textures.ashlar,
     normalMap: textures.ashlarNormal,
-    normalScale: new THREE.Vector2(1.38, 1.38),
+    normalScale: new THREE.Vector2(1.42, 1.42),
     roughnessMap: textures.ashlarRough,
-    color: 0xd9ceb7,
-    roughness: 0.96,
-    envMapIntensity: 1.15,
+    color: 0xd2c4aa,
+    roughness: 1.0,
+    envMapIntensity: 0.58,
   });
-  applyMasonryWeathering(ashlar, { dampHeight: 1.9, dampDarken: 0.25, macroAmp: 0.10, scale: 0.11, streakAmp: 0.07, mossAmp: 0.22, roofMode: false });
+  applyMasonryWeathering(ashlar, { dampHeight: 1.9, dampDarken: 0.28, macroAmp: 0.12, scale: 0.11, streakAmp: 0.08, mossAmp: 0.24, roofMode: false });
 
   const castleStone = new THREE.MeshStandardMaterial({
     map: textures.ashlar,
     normalMap: textures.ashlarNormal,
-    normalScale: new THREE.Vector2(1.48, 1.48),
+    normalScale: new THREE.Vector2(1.52, 1.52),
     roughnessMap: textures.ashlarRough,
-    color: 0xbfb198,
+    color: 0xc2b296,
     roughness: 1.0,
+    envMapIntensity: 0.52,
   });
-  applyMasonryWeathering(castleStone, { dampHeight: 2.6, dampDarken: 0.28, macroAmp: 0.12, scale: 0.09, streakAmp: 0.11, mossAmp: 0.36, roofMode: false });
+  applyMasonryWeathering(castleStone, { dampHeight: 2.6, dampDarken: 0.30, macroAmp: 0.14, scale: 0.09, streakAmp: 0.12, mossAmp: 0.38, roofMode: false });
 
   const viaductStone = new THREE.MeshStandardMaterial({
     map: textures.ashlar,
@@ -111,13 +113,13 @@ export function createMaterials(textures) {
 
   const windowPaneLit = new THREE.MeshPhysicalMaterial({
     color: 0x452b16,
-    emissive: 0xffa64d,
-    emissiveIntensity: 1.65,
-    roughness: 0.11,
+    emissive: 0xffab58,
+    emissiveIntensity: 1.35,
+    roughness: 0.14,
     metalness: 0.06,
-    clearcoat: 0.95,
-    clearcoatRoughness: 0.05,
-    envMapIntensity: 1.6,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 1.25,
   });
   applyLitGlazingShader(windowPaneLit);
 
@@ -330,22 +332,36 @@ export function createMaterials(textures) {
       roughness: 0.84,
     }),
     earth,
-    hillsNear: new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      roughness: 0.95,
-      metalness: 0.0,
-      side: THREE.DoubleSide,
-      fog: true,
-    }),
-    hillsFar: new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      roughness: 0.96,
-      metalness: 0.0,
-      side: THREE.DoubleSide,
-      fog: true,
-    }),
+    hillsNear: (() => {
+      const m = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        normalMap: textures.rockNormal,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        vertexColors: true,
+        roughness: 0.94,
+        metalness: 0.0,
+        envMapIntensity: 0.35,
+        side: THREE.DoubleSide,
+        fog: true,
+      });
+      applyMountainStrataShader(m, 0.045, 0.14);
+      return m;
+    })(),
+    hillsFar: (() => {
+      const m = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        normalMap: textures.rockNormal,
+        normalScale: new THREE.Vector2(0.7, 0.7),
+        vertexColors: true,
+        roughness: 0.95,
+        metalness: 0.0,
+        envMapIntensity: 0.3,
+        side: THREE.DoubleSide,
+        fog: true,
+      });
+      applyMountainStrataShader(m, 0.032, 0.11);
+      return m;
+    })(),
     glowSprite: new THREE.SpriteMaterial({
       map: textures.glow,
       color: 0xffe2b0,
@@ -553,6 +569,30 @@ function applyLitGlazingShader(mat) {
         vec3 roomHue = mix(warmAmber, honeyGold, smoothstep(0.25, 0.85, roomSeed));
         float brightness = (0.58 + 0.48 * roomSeed) * heightFall * (0.68 + 0.42 * centerGlow) * curtainEdge;
         totalEmissiveRadiance = roomHue * brightness * 1.45 * tempVar;`,
+      );
+  };
+}
+
+function applyMountainStrataShader(mat, freq = 0.04, strength = 0.14) {
+  mat.customProgramCacheKey = () => `mountain-strata-${freq}-${strength}`;
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRidgeWorldPos;\nvarying vec3 vRidgeWorldNormal;')
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vRidgeWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vRidgeWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRidgeWorldPos;\nvarying vec3 vRidgeWorldNormal;')
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        float rStrata = sin(vRidgeWorldPos.y * ${freq.toFixed(3)} * 3.8 + sin(vRidgeWorldPos.x * 0.015 + vRidgeWorldPos.z * 0.012) * 3.2);
+        float rSlope = 1.0 - smoothstep(0.45, 0.85, abs(vRidgeWorldNormal.y));
+        diffuseColor.rgb *= (1.0 + rStrata * ${strength.toFixed(3)} * (0.35 + 0.65 * rSlope));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.86, 0.93, 1.04), rSlope * 0.22);`,
       );
   };
 }

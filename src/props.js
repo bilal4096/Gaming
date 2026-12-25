@@ -12,6 +12,47 @@ export function buildProps(world, materials, textures, rng, colliders) {
   const viewpoints = [];
   const blockCircle = (x, z, r) => colliders?.circles.push({ x, z, r });
 
+  // Soft radial contact shadow decal texture for grounding props and NPCs on cobbles.
+  const csCanvas = document.createElement('canvas');
+  csCanvas.width = 64;
+  csCanvas.height = 64;
+  const csCtx = csCanvas.getContext('2d');
+  const csGrad = csCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  csGrad.addColorStop(0.0, 'rgba(18, 16, 14, 0.54)');
+  csGrad.addColorStop(0.45, 'rgba(18, 16, 14, 0.28)');
+  csGrad.addColorStop(1.0, 'rgba(18, 16, 14, 0.0)');
+  csCtx.fillStyle = csGrad;
+  csCtx.fillRect(0, 0, 64, 64);
+  const contactShadowTex = new THREE.CanvasTexture(csCanvas);
+  const contactShadowMat = new THREE.MeshBasicMaterial({
+    map: contactShadowTex,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const contactPlaneGeo = new THREE.PlaneGeometry(1, 1);
+  contactPlaneGeo.rotateX(-Math.PI / 2);
+  const addContactShadow = (parent, sx, sz, y = 0.022, opacityScale = 1) => {
+    const mat = opacityScale === 1
+      ? contactShadowMat
+      : new THREE.MeshBasicMaterial({
+        map: contactShadowTex,
+        transparent: true,
+        opacity: opacityScale,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+    const m = new THREE.Mesh(contactPlaneGeo, mat);
+    m.scale.set(sx, 1, sz);
+    m.position.y = y;
+    m.renderOrder = 1;
+    parent.add(m);
+  };
+
   addBanners(world);
   addBunting(world, rng);
   addMarket(world, rng);
@@ -190,6 +231,7 @@ export function buildProps(world, materials, textures, rng, colliders) {
       g.position.set(stall.x, 0, stall.z);
       g.rotation.y = stall.rot;
       root.add(g);
+      addContactShadow(g, 5.2, 3.8, 0.024, 0.82);
 
       for (const sx of [-1.8, 1.8]) {
         for (const sz of [-1.2, 1.2]) {
@@ -202,10 +244,10 @@ export function buildProps(world, materials, textures, rng, colliders) {
           g.add(post);
         }
       }
-      // Ridge crossbar & rafters
-      const ridgeBar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 3.9, 8), materials.wood);
+      // Ridge crossbar & rafters tucked cleanly beneath the sagging cloth
+      const ridgeBar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 3.85, 8), materials.wood);
       ridgeBar.rotation.z = Math.PI / 2;
-      ridgeBar.position.set(0, 2.6, 0);
+      ridgeBar.position.set(0, 2.48, 0);
       g.add(ridgeBar);
 
       const awningMat = new THREE.MeshStandardMaterial({
@@ -226,11 +268,11 @@ export function buildProps(world, materials, textures, rng, colliders) {
         const px = pos.getX(i);
         const pz = pos.getZ(i);
         const sag = Math.sin(((px + 2.15) / 4.3) * Math.PI) * Math.sin(((pz + 1.5) / 3.0) * Math.PI);
-        pos.setY(i, pos.getY(i) - sag * 0.18);
+        pos.setY(i, pos.getY(i) - sag * 0.09);
       }
       awningGeo.computeVertexNormals();
       const awning = new THREE.Mesh(awningGeo, awningMat);
-      awning.position.y = 2.62;
+      awning.position.y = 2.66;
       awning.rotation.z = -0.05;
       awning.castShadow = true;
       awning.receiveShadow = true;
@@ -332,6 +374,7 @@ export function buildProps(world, materials, textures, rng, colliders) {
       g.position.set(x, 0, z);
       g.rotation.y = rot;
       root.add(g);
+      addContactShadow(g, 1.45, 1.45, 0.024, 0.85);
 
       const body = new THREE.Mesh(barrelGeo, materials.wood);
       body.castShadow = true;
@@ -385,6 +428,7 @@ export function buildProps(world, materials, textures, rng, colliders) {
       g.position.set(x, 0, z);
       g.rotation.y = rot;
       root.add(g);
+      addContactShadow(g, 4.1, 2.5, 0.024, 0.8);
 
       const bed = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.16, 1.5), materials.wood);
       bed.position.y = 0.92;
@@ -437,6 +481,7 @@ export function buildProps(world, materials, textures, rng, colliders) {
     const g = new THREE.Group();
     g.position.set(-8, 0, -10);
     root.add(g);
+    addContactShadow(g, 11.4, 11.4, 0.02, 0.72);
 
     // Sculpted stepped travertine basin & molded rim
     const basin = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.75, 0.85, 24), materials.stone);
@@ -819,7 +864,7 @@ export function buildProps(world, materials, textures, rng, colliders) {
     base.position.set(0, -0.18, -0.32);
     lantern.add(base);
 
-    const lampLight = new THREE.PointLight(0xffb168, 3.4, 8, 2);
+    const lampLight = new THREE.PointLight(0xffb168, 2.2, 8, 2);
     lampLight.position.set(0, 0.1, -0.32);
     lantern.add(lampLight);
 
@@ -828,12 +873,12 @@ export function buildProps(world, materials, textures, rng, colliders) {
         map: textures.glow,
         color: 0xffbd7a,
         transparent: true,
-        opacity: 0.18,
+        opacity: 0.10,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }),
     );
-    lampHalo.scale.setScalar(1.15);
+    lampHalo.scale.setScalar(0.85);
     lampHalo.position.set(0, 0.05, -0.32);
     lantern.add(lampHalo);
     root.add(lantern);
@@ -845,12 +890,12 @@ export function buildProps(world, materials, textures, rng, colliders) {
       map: textures.glow,
       color: 0xf0c987,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.22,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
     const halo = new THREE.Sprite(haloMat);
-    halo.scale.setScalar(2.3);
+    halo.scale.setScalar(1.45);
     marker.add(halo);
 
     const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), materials.gold);
@@ -861,7 +906,7 @@ export function buildProps(world, materials, textures, rng, colliders) {
       marker.position.y = 13.1 + Math.sin(t * 1.15) * 0.14;
       diamond.rotation.y = t * 0.9;
       diamond.rotation.x = Math.sin(t * 0.6) * 0.22;
-      haloMat.opacity = 0.3 + Math.sin(t * 1.5) * 0.1;
+      haloMat.opacity = 0.18 + Math.sin(t * 1.5) * 0.06;
     });
 
     viewpoints.push({
@@ -989,13 +1034,16 @@ export function buildProps(world, materials, textures, rng, colliders) {
     const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 });
     const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, WORKERS);
     const heads = new THREE.InstancedMesh(headGeo, headMat, WORKERS);
+    const shadows = new THREE.InstancedMesh(contactPlaneGeo, contactShadowMat, WORKERS);
     bodies.castShadow = true;
     heads.castShadow = true;
     bodies.frustumCulled = false;
     heads.frustumCulled = false;
+    shadows.frustumCulled = false;
     bodies.receiveShadow = false;
     heads.receiveShadow = false;
-    root.add(bodies, heads);
+    shadows.renderOrder = 1;
+    root.add(bodies, heads, shadows);
 
     const robes = [
       0x5e3f35, 0x3a4856, 0x675a3c, 0x3f4a38, 0x574249,
@@ -1020,6 +1068,7 @@ export function buildProps(world, materials, textures, rng, colliders) {
     ];
 
     const dummy = new THREE.Object3D();
+    const shDummy = new THREE.Object3D();
     let index = 0;
 
     for (const [x, z] of idle) {
@@ -1030,6 +1079,10 @@ export function buildProps(world, materials, textures, rng, colliders) {
       dummy.updateMatrix();
       bodies.setMatrixAt(index, dummy.matrix);
       heads.setMatrixAt(index, dummy.matrix);
+      shDummy.position.set(x, 0.025, z);
+      shDummy.scale.set(0.95 * s, 1, 0.95 * s);
+      shDummy.updateMatrix();
+      shadows.setMatrixAt(index, shDummy.matrix);
       bodies.setColorAt(index, new THREE.Color(pick(rng, robes)));
       heads.setColorAt(index, new THREE.Color(pick(rng, skins)));
       index++;
@@ -1073,22 +1126,30 @@ export function buildProps(world, materials, textures, rng, colliders) {
     const place = (w, t) => {
       const swing = Math.sin(t * w.speed + w.phase);
       const dir = Math.cos(t * w.speed + w.phase);
-      dummy.position.set(w.x + w.ax * swing * w.range, 0, w.z + w.az * swing * w.range);
+      const px = w.x + w.ax * swing * w.range;
+      const pz = w.z + w.az * swing * w.range;
+      dummy.position.set(px, 0, pz);
       dummy.rotation.set(0, Math.atan2(w.ax * dir, w.az * dir), 0);
       dummy.scale.setScalar(w.scale);
       dummy.updateMatrix();
       bodies.setMatrixAt(w.index, dummy.matrix);
       heads.setMatrixAt(w.index, dummy.matrix);
+      shDummy.position.set(px, 0.025, pz);
+      shDummy.scale.set(0.95 * w.scale, 1, 0.95 * w.scale);
+      shDummy.updateMatrix();
+      shadows.setMatrixAt(w.index, shDummy.matrix);
     };
 
     for (const w of walkerData) place(w, 0);
     bodies.instanceMatrix.needsUpdate = true;
     heads.instanceMatrix.needsUpdate = true;
+    shadows.instanceMatrix.needsUpdate = true;
 
     return (t) => {
       for (const w of walkerData) place(w, t);
       bodies.instanceMatrix.needsUpdate = true;
       heads.instanceMatrix.needsUpdate = true;
+      shadows.instanceMatrix.needsUpdate = true;
     };
   }
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeSafe } from './geometry.js';
+import { applyTriplanarUVs, mergeSafe } from './geometry.js';
 import { mulberry32 } from './util.js';
 import { CITADEL, buildCitadelColliders } from './citadelRules.js';
 
@@ -561,17 +561,18 @@ export function buildKeepAndCitadelExpansion(
   /* Finalize Merged Citadel Expansion Meshes                         */
   /* ---------------------------------------------------------------- */
 
-  const addMerged = (list, mat, cast = true, receive = true) => {
+  const addMerged = (list, mat, cast = true, receive = true, triplanarScale = 0) => {
     if (!list.length) return;
     const geo = mergeSafe(list, false);
     if (!geo) return;
+    if (triplanarScale > 0) applyTriplanarUVs(geo, triplanarScale);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = cast;
     mesh.receiveShadow = receive;
     group.add(mesh);
   };
 
-  addMerged(stone, local.castleStone, true, true);
+  addMerged(stone, local.castleStone, true, true, 0.14);
   addMerged(trim, materials.trim, true, true);
   addMerged(dark, local.castleDark, false, true);
   addMerged(lit, materials.windowPaneLit, false, false);

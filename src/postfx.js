@@ -11,10 +11,10 @@ export const CinematicShader = {
     tDiffuse: { value: null },
     uTime: { value: 0 },
     uResolution: { value: new THREE.Vector2(1, 1) },
-    uSharpness: { value: 0.48 },
-    uGrain: { value: 0.020 },
-    uVignette: { value: 0.36 },
-    uAberration: { value: 0.0006 },
+    uSharpness: { value: 0.16 },
+    uGrain: { value: 0.011 },
+    uVignette: { value: 0.28 },
+    uAberration: { value: 0.0003 },
     uEagle: { value: 0 },
   },
   vertexShader: /* glsl */ `
@@ -63,18 +63,20 @@ export const CinematicShader = {
 
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
 
-      // Filmic Unreal-style colour separation: rich mids, crisp micro-contrast,
-      // cool shadow depth, and warm sunlit amber without blowing out plaster.
-      col = mix(vec3(luma), col, 1.20);
-      col = (col - 0.5) * 1.06 + 0.5;
+      // Filmic colour separation: natural Mediterranean richness, crisp mids,
+      // cool sapphire shadow depth, and warm sunlit highlights with gentle shoulder roll-off.
+      col = mix(vec3(luma), col, 1.14);
+      col = (col - 0.5) * 1.04 + 0.5;
 
-      float shadowW = 1.0 - smoothstep(0.02, 0.44, luma);
-      float highlightW = smoothstep(0.48, 1.0, luma);
-      col += vec3(-0.008, 0.008, 0.032) * shadowW;
-      col += vec3(0.038, 0.016, -0.018) * highlightW;
-      col = col * 0.99 + 0.006;
+      float shadowW = 1.0 - smoothstep(0.02, 0.46, luma);
+      float highlightW = smoothstep(0.50, 0.98, luma);
+      col += vec3(-0.006, 0.008, 0.024) * shadowW;
+      col += vec3(0.024, 0.010, -0.012) * highlightW;
+      col = col * 0.992 + 0.004;
+      // Soft highlight shoulder prevents sunlit limestone plazas from clipping to flat white.
+      col = col / (1.0 + max(col - 0.86, vec3(0.0)) * 0.45);
 
-      float vig = smoothstep(0.38, 0.86, radius);
+      float vig = smoothstep(0.42, 0.90, radius);
       col *= 1.0 - vig * uVignette;
 
       vec3 eagle = vec3(luma);

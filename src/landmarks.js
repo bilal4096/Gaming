@@ -1,5 +1,124 @@
 import * as THREE from 'three';
-import { makeGableRoof } from './geometry.js';
+import { applyTriplanarUVs, makeGableRoof } from './geometry.js';
+
+function createRoseWindowMaterial() {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+  const R = size * 0.48;
+
+  ctx.fillStyle = '#0d1324';
+  ctx.fillRect(0, 0, size, size);
+
+  // Outer deep sapphire halo
+  const bg = ctx.createRadialGradient(cx, cy, R * 0.08, cx, cy, R);
+  bg.addColorStop(0.0, '#ffd47a');
+  bg.addColorStop(0.18, '#e8932c');
+  bg.addColorStop(0.36, '#9c233a');
+  bg.addColorStop(0.62, '#1f4f9c');
+  bg.addColorStop(0.86, '#14336d');
+  bg.addColorStop(1.0, '#091020');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.fill();
+
+  const petals = 12;
+  // Outer gothic stained-glass petals
+  for (let i = 0; i < petals; i++) {
+    const a = (i / petals) * Math.PI * 2;
+    const isWarm = i % 2 === 0;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    const pg = ctx.createLinearGradient(0, -R * 0.42, 0, -R * 0.92);
+    if (isWarm) {
+      pg.addColorStop(0, '#ffcb6b');
+      pg.addColorStop(0.45, '#d95338');
+      pg.addColorStop(1, '#7d192b');
+    } else {
+      pg.addColorStop(0, '#85d4ff');
+      pg.addColorStop(0.5, '#2b6fd4');
+      pg.addColorStop(1, '#12316b');
+    }
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.moveTo(0, -R * 0.36);
+    ctx.quadraticCurveTo(R * 0.17, -R * 0.62, 0, -R * 0.92);
+    ctx.quadraticCurveTo(-R * 0.17, -R * 0.62, 0, -R * 0.36);
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#181410';
+    ctx.stroke();
+
+    // Jewel roundel in outer trefoil pocket
+    const ra = a + Math.PI / petals;
+    ctx.rotate(Math.PI / petals);
+    ctx.fillStyle = i % 3 === 0 ? '#5ad1a8' : '#ffd266';
+    ctx.beginPath();
+    ctx.arc(0, -R * 0.78, R * 0.068, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#181410';
+    ctx.stroke();
+    ctx.restore();
+    void ra;
+  }
+
+  // Middle gold & ruby lancet ring
+  for (let i = 0; i < petals; i++) {
+    const a = (i / petals) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    ctx.fillStyle = i % 2 === 0 ? '#f7b955' : '#4396e6';
+    ctx.beginPath();
+    ctx.arc(0, -R * 0.34, R * 0.075, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#181410';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Concentric dark lead rings
+  for (const frac of [0.96, 0.56, 0.24]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * frac, 0, Math.PI * 2);
+    ctx.lineWidth = frac > 0.9 ? 10 : 7;
+    ctx.strokeStyle = '#181410';
+    ctx.stroke();
+  }
+
+  // Central golden sunburst medallion
+  const core = ctx.createRadialGradient(cx, cy, 4, cx, cy, R * 0.22);
+  core.addColorStop(0, '#fff4cf');
+  core.addColorStop(0.55, '#f4ae3b');
+  core.addColorStop(1, '#9e471a');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * 0.21, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+
+  return new THREE.MeshStandardMaterial({
+    map: tex,
+    emissiveMap: tex,
+    emissive: new THREE.Color(0xffffff),
+    emissiveIntensity: 0.72,
+    roughness: 0.22,
+    metalness: 0.12,
+    envMapIntensity: 0.9,
+  });
+}
 
 /**
  * Architectural hero landmarks: the High Chapel with Gothic rose tracery,
@@ -44,6 +163,15 @@ function addHighChapel(world, materials, colliders) {
   const slate = materials.roofMats[1];
   const gold = materials.gold;
   const dark = materials.windowPane;
+  const roseMat = createRoseWindowMaterial();
+  const warmGlass = new THREE.MeshStandardMaterial({
+    color: 0x6b4520,
+    emissive: 0xffb35c,
+    emissiveIntensity: 0.65,
+    roughness: 0.2,
+    metalness: 0.08,
+    envMapIntensity: 0.8,
+  });
   const voidDark = new THREE.MeshBasicMaterial({ color: 0x090807 });
 
   const plinth = shadow(new THREE.Mesh(new THREE.BoxGeometry(35.6, 1.55, 19.6), materials.stoneBase));
@@ -54,7 +182,9 @@ function addHighChapel(world, materials, colliders) {
   plinthCap.position.y = 1.62;
   g.add(plinthCap);
 
-  const body = shadow(new THREE.Mesh(new THREE.BoxGeometry(32, 20, 18), stone));
+  const bodyGeo = new THREE.BoxGeometry(32, 20, 18);
+  applyTriplanarUVs(bodyGeo, 0.16);
+  const body = shadow(new THREE.Mesh(bodyGeo, stone));
   body.position.y = 11.1;
   g.add(body);
 
@@ -69,24 +199,65 @@ function addHighChapel(world, materials, colliders) {
   const naveRoof = shadow(new THREE.Mesh(makeGableRoof(33.8, 19.8, 7.1), slate));
   naveRoof.position.y = 21.15;
   g.add(naveRoof);
-  const ridge = shadow(new THREE.Mesh(new THREE.BoxGeometry(34, 0.18, 0.42), gold), false, false);
+  const ridge = shadow(new THREE.Mesh(new THREE.BoxGeometry(34, 0.20, 0.44), gold), false, false);
   ridge.position.y = 28.32;
   g.add(ridge);
+  // Gilded Gothic ridge cresting finials along the nave spine
+  for (let rx = -14; rx <= 14; rx += 3.5) {
+    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.95, 6), gold);
+    crest.position.set(rx, 28.88, 0);
+    g.add(crest);
+  }
 
-  // Carved pediment gable facing the square with cornice coping
+  // Carved pediment gable facing the square with world-scaled ashlar, raking cornice & blind arcade
   const gableShape = new THREE.Shape();
   gableShape.moveTo(-16, 0);
   gableShape.lineTo(16, 0);
   gableShape.lineTo(0, 8.2);
   gableShape.closePath();
-  const gable = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(gableShape, { depth: 0.9, bevelEnabled: false }),
-    stone,
-  );
+  const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.9, bevelEnabled: false });
+  applyTriplanarUVs(gableGeo, 0.16);
+  const gable = new THREE.Mesh(gableGeo, stone);
   gable.position.set(0, 20.9, 8.65);
   gable.castShadow = true;
   gable.receiveShadow = true;
   g.add(gable);
+
+  // Raking cornice trims along gable slopes + apex finial cross
+  const slopeLen = Math.hypot(16, 8.2) + 0.5;
+  const slopeAngle = Math.atan2(8.2, 16);
+  for (const side of [-1, 1]) {
+    const rake = shadow(new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.52, 1.35), trim), false, true);
+    rake.position.set(side * 8.0, 25.05, 9.15);
+    rake.rotation.z = -side * slopeAngle;
+    g.add(rake);
+  }
+  const gableCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.2, 0.22), gold);
+  gableCrossV.position.set(0, 30.2, 9.1);
+  g.add(gableCrossV);
+  const gableCrossH = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.2, 0.2), gold);
+  gableCrossH.position.set(0, 30.65, 9.1);
+  g.add(gableCrossH);
+
+  // Blind Gothic gallery arcade spanning the west gable base
+  for (const gx of [-6.8, -3.4, 0, 3.4, 6.8]) {
+    const niche = new THREE.Mesh(pointedPanel(1.55, 2.8), voidDark);
+    niche.position.set(gx, 21.1, 9.57);
+    g.add(niche);
+    const frame = new THREE.Mesh(pointedPanel(1.92, 3.15), trim);
+    frame.position.set(gx, 20.95, 9.55);
+    g.add(frame);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.3, 8), trim);
+    col.position.set(gx, 22.15, 9.63);
+    g.add(col);
+  }
+  // Glowing stained-glass gable oculus medallion
+  const oculusRim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.16, 8, 28), trim);
+  oculusRim.position.set(0, 25.9, 9.58);
+  g.add(oculusRim);
+  const oculusGlass = new THREE.Mesh(new THREE.CircleGeometry(1.04, 28), roseMat);
+  oculusGlass.position.set(0, 25.9, 9.56);
+  g.add(oculusGlass);
 
   // Stepped buttress piers, weatherings, pinnacles & gold crocket tips
   for (const side of [-1, 1]) {
@@ -109,6 +280,12 @@ function addHighChapel(world, materials, colliders) {
       const tip = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), gold);
       tip.position.set(side * 16.55, 19.3, z);
       g.add(tip);
+
+      // Sculpted stone flying buttress springing from outer pier up to nave eaves
+      const flyer = shadow(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.72, 0.65), trim));
+      flyer.position.set(side * 15.6, 18.2, z);
+      flyer.rotation.z = side * 0.58;
+      g.add(flyer);
     }
   }
 
@@ -139,7 +316,7 @@ function addHighChapel(world, materials, colliders) {
   const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.14, 8, 32), trim);
   innerRing.position.set(0, 15.2, 9.58);
   g.add(innerRing);
-  const roseGlass = new THREE.Mesh(new THREE.CircleGeometry(3.25, 44), dark);
+  const roseGlass = new THREE.Mesh(new THREE.CircleGeometry(3.25, 44), roseMat);
   roseGlass.position.set(0, 15.2, 9.54);
   g.add(roseGlass);
   for (let i = 0; i < 12; i++) {
@@ -161,7 +338,7 @@ function addHighChapel(world, materials, colliders) {
       hood.rotation.y = side * Math.PI / 2;
       g.add(hood);
 
-      const lancet = new THREE.Mesh(pointedPanel(1.55, 4.95), z === 0 ? materials.windowPaneLit : dark);
+      const lancet = new THREE.Mesh(pointedPanel(1.55, 4.95), z === 0 ? warmGlass : dark);
       lancet.position.set(side * 16.09, 10.0, z);
       lancet.rotation.y = side * Math.PI / 2;
       lancet.renderOrder = 1;
@@ -177,7 +354,9 @@ function addHighChapel(world, materials, colliders) {
   for (const side of [-1, 1]) {
     const tx = side * 14.2;
     const tz = 7.7;
-    const tower = shadow(new THREE.Mesh(new THREE.BoxGeometry(5.8, 29, 5.8), stone));
+    const towerGeo = new THREE.BoxGeometry(5.8, 29, 5.8);
+    applyTriplanarUVs(towerGeo, 0.16);
+    const tower = shadow(new THREE.Mesh(towerGeo, stone));
     tower.position.set(tx, 14.8, tz);
     g.add(tower);
 
@@ -187,7 +366,7 @@ function addHighChapel(world, materials, colliders) {
       g.add(band);
     }
 
-    const opening = new THREE.Mesh(pointedPanel(2.35, 5.2), dark);
+    const opening = new THREE.Mesh(pointedPanel(2.35, 5.2), warmGlass);
     opening.position.set(tx, 21.2, 10.63);
     g.add(opening);
 
@@ -266,7 +445,9 @@ function addBellSpire(world, materials, colliders) {
   base.position.y = 0.65;
   g.add(base);
 
-  const tower = shadow(new THREE.Mesh(new THREE.BoxGeometry(7.0, 41, 7.0), stone));
+  const spireTowerGeo = new THREE.BoxGeometry(7.0, 41, 7.0);
+  applyTriplanarUVs(spireTowerGeo, 0.16);
+  const tower = shadow(new THREE.Mesh(spireTowerGeo, stone));
   tower.position.y = 21.7;
   g.add(tower);
 
@@ -309,7 +490,12 @@ function addBellSpire(world, materials, colliders) {
     [-3.56, 0, -Math.PI / 2],
   ]) {
     for (const off of [-1.22, 1.22]) {
-      const arch = new THREE.Mesh(pointedPanel(1.55, 3.2), materials.windowPane);
+      const arch = new THREE.Mesh(pointedPanel(1.55, 3.2), new THREE.MeshStandardMaterial({
+        color: 0x5d3e1e,
+        emissive: 0xffa852,
+        emissiveIntensity: 0.42,
+        roughness: 0.25,
+      }));
       if (Math.abs(dz) > 0) arch.position.set(off, 35.0, dz);
       else arch.position.set(dx, 35.0, off);
       arch.rotation.y = ry;

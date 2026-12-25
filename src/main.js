@@ -53,7 +53,7 @@ renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xdcb488, 0.0013);
+scene.fog = new THREE.FogExp2(0xdccdb6, 0.00118);
 
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, 8000);
 camera.position.set(92, 50, 62);
@@ -79,7 +79,7 @@ const world = buildWorld(scene, materials, textures, atmosphere);
 
 const state = {
   cinematic: false,
-  ueLook: false,
+  ueLook: true,
   eagle: false,
   tween: null,
   eagleMix: 0,
@@ -87,7 +87,7 @@ const state = {
   weather: 'clear',
   sunElevation: 12,
   sunAzimuth: 25,
-  baseExposure: 0.7,
+  baseExposure: 0.68,
   focusDistance: 34,
   frames: 0,
   frameMs: 16.7,
@@ -97,7 +97,7 @@ const composer = new EffectComposer(renderer);
 const ANISO_SCALE = 0.6;
 const UE_DPR_CAP = 1.4;
 function renderPixelRatio() {
-  if (isSoftwareGl) return 0.75;
+  if (isSoftwareGl) return 1;
   return Math.min(window.devicePixelRatio || 1, state?.ueLook === false ? DEFAULT_DPR_CAP : UE_DPR_CAP);
 }
 composer.setPixelRatio(renderPixelRatio());
@@ -112,11 +112,11 @@ composer.addPass(renderPass);
 // keeps the contact shadows while leaving headroom for the rest of the stack.
 const gtao = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight);
 gtao.output = GTAOPass.OUTPUT.Default;
-gtao.blendIntensity = 0.86;
+gtao.blendIntensity = 0.68;
 gtao.updateGtaoMaterial({
-  radius: 2.1,
-  distanceExponent: 1.35,
-  thickness: 1.35,
+  radius: 1.65,
+  distanceExponent: 1.4,
+  thickness: 1.2,
   scale: 1.25,
   samples: 16,
   distanceFallOff: 1.25,
@@ -160,9 +160,9 @@ composer.addPass(bokeh);
 
 const bloom = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.45,
-  0.75,
-  0.82,
+  0.24,
+  0.55,
+  0.96,
 );
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
@@ -925,43 +925,43 @@ const placeByKey = new Map(PLACES.filter((place) => place.key).map((place) => [p
  */
 const MOODS = {
   golden: {
-    haze: 1.52,
-    bloom: 0.46,
-    bloomThreshold: 0.84,
-    shaft: 0.14,
-    exposure: 0.72,
-    fogHigh: 0xf0e0c4,
-    fogLow: 0xdcb080,
+    haze: 1.18,
+    bloom: 0.24,
+    bloomThreshold: 0.96,
+    shaft: 0.16,
+    exposure: 0.68,
+    fogHigh: 0xbdd2ea,
+    fogLow: 0xf0d6b2,
     sunElevation: 12,
     sunAzimuth: 25,
-    hillsNear: 0xffffff,
-    hillsFar: 0xffffff,
+    hillsNear: 0xf6f0e6,
+    hillsFar: 0xdbe6f2,
   },
   twilight: {
-    haze: 1.95,
-    bloom: 0.68,
-    bloomThreshold: 0.7,
-    shaft: 0.11,
-    exposure: 0.92,
-    fogHigh: 0x8b7ea8,
-    fogLow: 0xc98996,
+    haze: 1.55,
+    bloom: 0.36,
+    bloomThreshold: 0.88,
+    shaft: 0.12,
+    exposure: 0.84,
+    fogHigh: 0x6f73a6,
+    fogLow: 0xd08e96,
     sunElevation: 4,
     sunAzimuth: 248,
-    hillsNear: 0xd8babc,
-    hillsFar: 0xb3a7bb,
+    hillsNear: 0xd2b6be,
+    hillsFar: 0xa69eb8,
   },
   night: {
-    haze: 2.35,
-    bloom: 0.84,
-    bloomThreshold: 0.58,
+    haze: 1.75,
+    bloom: 0.42,
+    bloomThreshold: 0.86,
     shaft: 0.08,
-    exposure: 1.1,
-    fogHigh: 0x0e1d3a,
-    fogLow: 0x1e385c,
+    exposure: 1.04,
+    fogHigh: 0x102244,
+    fogLow: 0x243f6a,
     sunElevation: 26,
     sunAzimuth: 215,
-    hillsNear: 0x5b7192,
-    hillsFar: 0x47597a,
+    hillsNear: 0x647da3,
+    hillsFar: 0x4c6288,
   },
 };
 
